@@ -12,9 +12,10 @@ import { OCCLUDER_LAYER } from './RiggedGolfer';
 const IMAGE_ASPECT = 1800 / 944;
 
 /**
- * The game picture the software draws into the lit part of the screen: the whole screenshot fitted inside
- * (contain: never cropped, never stretched), black around it. A resized canvas needs a new texture
- * (WebGL texture storage is fixed at first upload). Loads without suspending the canvas.
+ * The game picture in the projector's 16:9 frame: the whole screenshot fitted inside (contain: never
+ * stretched), black around it. Where the frame lands on the screen decides what the golfer sees — a frame
+ * larger than the screen loses its edges, a smaller one leaves the screen dark around it. A resized canvas
+ * needs a new texture (WebGL texture storage is fixed at first upload). Loads without suspending the canvas.
  */
 function useContentTexture(url: string, w: number, h: number) {
   const invalidate = useThree((s) => s.invalidate);
@@ -146,6 +147,8 @@ uniform vec4 litRect;   // lit part of the screen in projector image uv: u0, v0,
 uniform vec3 bare;      // fabric under room light only
 uniform vec3 lit;       // fabric gain under the projector
 uniform float hasProj;
+uniform float gain;     // 1 on the screen; lower on the wall / enclosure behind it (spill)
+uniform float spill;    // 1: draw nothing outside the projected image (transparent)
 varying vec3 vWorld;
 void main() {
   vec3 col = bare;
@@ -164,18 +167,21 @@ void main() {
         float d = texture2D(depthMap, uv).x;
         float fz = ndc.z * 0.5 + 0.5;
         float shadow = d < fz - 0.0008 ? 1.0 : 0.0;
-        col = mix(light, bare * 0.035, shadow);
+        col = mix(light, bare * 0.035, shadow) * gain;
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+        return;
       }
     }
   }
+  if (spill > 0.5) discard;
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
 
-function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side: THREE.Side) {
+function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side: THREE.Side, gain = 1) {
   const P = layout.projector;
-  const lit = P?.lit;
-  const tex = useContentTexture(screenUrl, lit ? lit.maxX - lit.minX : 16, lit ? lit.maxY - lit.minY : 9);
+  const tex = useContentTexture(screenUrl, 16, 9);
   const mat = useMemo(() => new THREE.ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
@@ -187,6 +193,8 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
       bare: { value: new THREE.Color() },
       lit: { value: new THREE.Color() },
       hasProj: { value: 0 },
+      gain: { value: 1 },
+      spill: { value: 0 },
     },
     side,
   }), [side]);
@@ -198,15 +206,33 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
   u.bare!.value.set(fabric.bare);
   u.lit!.value.set(fabric.lit);
   u.hasProj!.value = P ? 1 : 0;
-  if (P && lit) {
-    const im = P.image;
-    const w = im.maxX - im.minX;
-    const h = im.maxY - im.minY;
-    u.litRect!.value.set((lit.minX - im.minX) / w, (lit.minY - im.minY) / h, (lit.maxX - im.minX) / w, (lit.maxY - im.minY) / h);
-  } else {
-    u.litRect!.value.set(2, 2, 2, 2); // nothing lit with content
-  }
+  u.gain!.value = gain;
+  u.spill!.value = gain < 1 ? 1 : 0;
+  // the game fills the whole projected frame; the screen shows the part of it that lands on the screen
+  u.litRect!.value.set(0, 0, 1, 1);
   return mat;
+}
+
+/**
+ * The part of the projected picture that misses the screen, on the wall / enclosure just behind it — so a
+ * picture larger than the screen visibly spills over its edges. The screen in front hides the rest.
+ */
+function SpillLight({ layout }: { layout: Layout }) {
+  const mat = useProjectionMaterial(layout, 'gray', THREE.FrontSide, 0.3);
+  const P = layout.projector;
+  const scr = layout.screen;
+  if (!P || !scr) return null;
+  // only inside the room: the light stops at the side walls, the floor and the ceiling
+  const im = P.image;
+  const b = layout.room.bounds;
+  const x0 = Math.max(im.minX, b.minX), x1 = Math.min(im.maxX, b.maxX);
+  const y0 = Math.max(im.minY, 0), y1 = Math.min(im.maxY, layout.room.heightM);
+  if (x1 - x0 < 0.01 || y1 - y0 < 0.01) return null;
+  return (
+    <mesh material={mat} position={[(x0 + x1) / 2, (y0 + y1) / 2, scr.planeZ - 0.03]} renderOrder={-1}>
+      <planeGeometry args={[x1 - x0, y1 - y0]} />
+    </mesh>
+  );
 }
 
 /** Impact screen (flat or curved) lit by the projector, plus the enclosure frame. */
@@ -241,6 +267,7 @@ export function ScreenRig({ layout, material, showEnclosure }: { layout: Layout;
           </mesh>
         </group>
       )}
+      {layout.projector && <SpillLight layout={layout} />}
       {showEnclosure && enc && <Enclosure enc={enc} />}
     </group>
   );

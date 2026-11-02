@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { Layout } from '../domain/layout';
 import { frameEuler } from '../domain/swing';
@@ -69,15 +69,21 @@ export function MatRig({ layout, show }: { layout: Layout; show: boolean }) {
   const platform = hgt >= 0.05;
   const stanceSide = layout.golfer.frame.handed === 'right' ? -1 : 1;
   const logoLen = Math.min(0.42, d - 0.12);
+  const body = layout.plateTop;
   return (
-    // tilt about the ball on the hitting surface (3D swing plate)
+    <group {...handlers}>
+      {/* base / swing platform: a box, or for a tilted 3D swing plate a body standing on the floor under the tilted top */}
+      {body ? (
+        <PlateBody corners={body.corners} color={blocked ? '#5A2320' : '#3B3631'} />
+      ) : (
+        <mesh position={mat.center} castShadow receiveShadow>
+          <boxGeometry args={[w, hgt, d]} />
+          <meshStandardMaterial color={blocked ? '#5A2320' : platform ? '#3B3631' : '#151818'} roughness={0.85} />
+        </mesh>
+      )}
+    {/* hitting surface: tilts about the ball (3D swing plate) */}
     <group position={[tx, surfaceY, tz]} rotation={frameEuler(layout.golfer.frame)}>
-    <group position={[mat.center[0] - tx, -hgt / 2, mat.center[2] - tz]} {...handlers}>
-      {/* base / swing platform */}
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={[w, hgt, d]} />
-        <meshStandardMaterial color={blocked ? '#5A2320' : platform ? '#3B3631' : '#151818'} roughness={0.85} />
-      </mesh>
+    <group position={[mat.center[0] - tx, -hgt / 2, mat.center[2] - tz]}>
       <mesh position={[0, hgt / 2 + 0.0006, 0]} rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[w - 0.03, d - 0.03]} />
         <meshStandardMaterial map={turf} roughness={1} />
@@ -101,5 +107,29 @@ export function MatRig({ layout, show }: { layout: Layout; show: boolean }) {
       </mesh>
     </group>
     </group>
+    </group>
+  );
+}
+
+/** Prism from the floor up to the four tilted top corners (vertical sides, flat-shaded). */
+function PlateBody({ corners, color }: { corners: [number, number, number][]; color: string }) {
+  const geo = useMemo(() => {
+    const top = corners.map(([x, y, z]) => new THREE.Vector3(x, Math.max(y, 0.002), z));
+    const bot = corners.map(([x, , z]) => new THREE.Vector3(x, 0, z));
+    const v = [...bot, ...top];
+    // faces wound counter-clockwise seen from outside: bottom, top, then the four sides
+    const idx = [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0];
+    const g = new THREE.BufferGeometry().setFromPoints(v);
+    g.setIndex(idx);
+    const flat = g.toNonIndexed();
+    flat.computeVertexNormals();
+    g.dispose();
+    return flat;
+  }, [corners]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <mesh geometry={geo} castShadow receiveShadow>
+      <meshStandardMaterial color={color} roughness={0.85} side={THREE.DoubleSide} />
+    </mesh>
   );
 }

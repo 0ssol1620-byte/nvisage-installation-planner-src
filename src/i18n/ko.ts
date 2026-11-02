@@ -298,8 +298,11 @@ export const ko: Messages = {
   // projected image
   'check.projectorImage.pass': (p, f) => `투사 화면 ${f.len(n(p.w))} × ${f.len(n(p.h))}가 스크린을 채웁니다.`,
   'check.projectorImage.small': (p, f) => `투사 화면(${f.len(n(p.w))} × ${f.len(n(p.h))})이 스크린보다 작거나 어긋나 스크린의 ${p.cover}%만 비춥니다${p.sides ? ` (${sidesKo(String(p.sides))} 쪽이 비어 있음)` : ''}. 프로젝터를 스크린에서 멀리 두거나 줌·위치를 조정하세요.`,
-  'check.projectorImage.spill': (p, f) => `투사 화면(${f.len(n(p.w))} × ${f.len(n(p.h))})의 ${p.spill}%가 스크린 밖으로 나갑니다. 넘친 빛은 벽·인클로저에 비치고, 게임 화면 해상도가 그만큼 줄어듭니다. 프로젝터를 스크린에 가깝게 두거나 줌을 줄이세요.`,
+  'check.projectorImage.spill': (p, f) => `투사 화면(${f.len(n(p.w))} × ${f.len(n(p.h))})의 ${p.spill}%가 스크린 밖으로 나가, 게임 화면 가장자리가 잘리고 벽·인클로저에 비칩니다. 프로젝터를 스크린에 가깝게 두거나 줌을 줄이세요.`,
   'check.projectorImage.fail': '투사 화면이 스크린에 닿지 않습니다. 프로젝터 위치를 확인하세요.',
+  'check.plateFloor.pass': (p, f) => `기울인 스윙플레이트의 가장 낮은 모서리가 바닥에서 ${f.len(n(p.low))} 위에 있습니다.`,
+  'check.plateFloor.fail': (p, f) => `이 기울기에서는 스윙플레이트 윗면 모서리가 바닥 아래로 내려갑니다(가장 낮은 곳 ${f.len(n(p.low))}). 공 위치 두께를 ${f.len(n(p.need))} 이상으로 하거나 기울기를 줄이세요.`,
+  'issue.plate-floor': '플레이트 두께 부족',
   'check.surfaceTilt.notVerified': (p) => `스윙플레이트 기울기 앞뒤 ${p.pitch}°, 좌우 ${p.roll}°: ${p.product} 매뉴얼에는 기울어진 타석에서의 측정 조건이 나와 있지 않습니다. 설치 전에 제조사에 확인하세요.`,
   // projector placement
   'field.projPlacement': '배치',
@@ -309,12 +312,13 @@ export const ko: Messages = {
   'field.projX': '좌우(스크린 중심 기준)',
   'field.projLensY': '렌즈 높이(바닥 기준)',
   'proj.image': '투사 화면',
-  'proj.manualNote': '프로젝터를 옮기면 투사 화면의 크기와 위치가 바뀝니다. 3D 화면에서 스크린에 비친 모습과 사람 그림자를 확인하세요.',
+  'proj.manualNote': '게임 화면은 프로젝터 화면(16:9) 전체에 나옵니다. 가까이 두면 작아지고, 멀리 두면 커져 스크린 밖으로 나간 부분이 잘립니다. 좌우·높이를 옮기면 화면도 따라 움직입니다. 3D 화면에서 사람 그림자와 함께 확인하세요.',
   // swing plate tilt
   'field.plateTilt': '3D 스윙플레이트(기울기)',
-  'field.pitch': '앞뒤 경사(+ 오르막)',
-  'field.roll': '좌우 경사(+ 공이 발보다 높음)',
-  'field.tiltNote': '골퍼와 스윙 궤적이 기울기만큼 함께 기울어집니다(추정).',
+  'field.pitch': '앞뒤 경사',
+  'field.roll': '좌우 경사',
+  'field.tiltNote': '앞뒤 +: 목표 방향이 높은 오르막 · 좌우 +: 공이 발보다 높음. 플레이트 바닥은 바닥면에 놓이고 윗면만 공 위치를 기준으로 기울어지며, 골퍼와 스윙 궤적도 함께 기울어집니다(추정).',
+  'field.tiltMax': (p) => `현재 두께로 가능한 최대: 앞뒤 ${p.pitch}° · 좌우 ${p.roll}°${p.thin === 2 ? ' — 두께를 늘리면 더 기울일 수 있습니다.' : p.thin ? ' — 더 기울이려면 매트를 "기타 매트(크기 직접 입력)"로 바꾸고 두께를 늘리세요.' : ''}`,
   // app tools
   'app.fullscreen': '전체 화면',
   'app.exitFullscreen': '전체 화면 종료',

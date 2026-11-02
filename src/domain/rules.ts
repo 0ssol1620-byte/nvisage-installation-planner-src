@@ -7,6 +7,7 @@
  *  NOT_VERIFIED  required manufacturer datum is unapproved/absent — never silently upgraded to PASS
  *  NOT_EVALUATED subsystem not configured / data not available
  */
+import { PLATE_MIN_EDGE_M } from './plate';
 import type { Citation } from '../data/sources';
 import type { OverheadSpec, PortableSpec, ProductSpec } from '../data/specs/products';
 import { isOverhead, SPEC_REVISION } from '../data/specs/products';
@@ -388,6 +389,17 @@ function swingChecks(state: PlannerStateV1, spec: ProductSpec, L: Layout): Domai
     id: 'swing-ceiling', category: 'swing', status: cs, messageKey: `check.swingCeiling.${cs.toLowerCase()}`,
     params: { ...common, margin: ceiling, top: g.topY }, value: ceiling, confidence: 'swing_model', at: [g.topAt[0], g.topY, g.topAt[2]],
   });
+  if (L.plateTop) {
+    const pt = L.plateTop;
+    const ok = pt.lowM >= PLATE_MIN_EDGE_M - GEOMETRY_EPSILON_M;
+    out.push({
+      id: 'plate-floor', category: 'hitting_area', status: ok ? 'PASS' : 'FAIL',
+      messageKey: ok ? 'check.plateFloor.pass' : 'check.plateFloor.fail',
+      // thickness at the ball that keeps the lowest corner PLATE_MIN_EDGE_M above the floor
+      params: { low: pt.lowM, need: L.hittingSurfaceY - pt.lowM + PLATE_MIN_EDGE_M, min: PLATE_MIN_EDGE_M },
+      value: pt.lowM, confidence: 'geometric', at: ok ? undefined : pt.lowAt,
+    });
+  }
   if (state.mat.enabled && (state.mat.pitchDeg || state.mat.rollDeg)) {
     out.push({
       id: 'surface-tilt', category: 'hitting_area', status: 'NOT_VERIFIED', messageKey: 'check.surfaceTilt.notVerified',

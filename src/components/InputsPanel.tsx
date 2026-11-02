@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { PLATE_MIN_EDGE_M } from '../domain/plate';
+import { computeLayout } from '../domain/layout';
 import { PRODUCTS, PRODUCT_ORDER, isOverhead } from '../data/specs/products';
 import type { EnclosureFamily } from '../data/carls';
 import { ENCLOSURES, MATS, PROJECTORS, enclosureById, matById, projectorById } from '../data/carls';
@@ -282,7 +284,22 @@ function PlateTilt() {
   const { t } = useT();
   const mat = usePlanner((st) => st.state.mat);
   const setMat = usePlanner((st) => st.setMat);
+  const state = usePlanner((st) => st.state);
   const [open, setOpen] = useState(() => mat.pitchDeg !== 0 || mat.rollDeg !== 0);
+  // the plate top may not go below the floor: stop the slope at the most the thickness allows
+  const fits = (pitchDeg: number, rollDeg: number) => {
+    const L = computeLayout({ ...state, mat: { ...mat, pitchDeg, rollDeg } }, PRODUCTS[state.product]);
+    return !L.plateTop || L.plateTop.lowM >= PLATE_MIN_EDGE_M - 1e-9;
+  };
+  const clampTo = (want: number, ok: (v: number) => boolean) => {
+    if (ok(want)) return want;
+    let v = 0;
+    const s = Math.sign(want);
+    for (let k = 1; k <= Math.abs(want); k++) if (ok(s * k)) v = s * k; else break;
+    return v;
+  };
+  const maxP = clampTo(15, (v) => fits(v, mat.rollDeg));
+  const maxR = clampTo(15, (v) => fits(mat.pitchDeg, v));
   return (
     <>
       <Toggle
@@ -295,10 +312,11 @@ function PlateTilt() {
       />
       {open && (
         <>
-          <div className="grid-2">
-            <NumberField label={t('field.pitch')} value={mat.pitchDeg} range={LIMITS.tiltDeg} step={1} unit="°" onChange={(pitchDeg) => setMat({ pitchDeg })} />
-            <NumberField label={t('field.roll')} value={mat.rollDeg} range={LIMITS.tiltDeg} step={1} unit="°" onChange={(rollDeg) => setMat({ rollDeg })} />
+          <div className="grid-2 grid-2--bottom">
+            <NumberField label={t('field.pitch')} value={mat.pitchDeg} range={LIMITS.tiltDeg} step={1} unit="°" onChange={(v) => setMat({ pitchDeg: clampTo(Math.round(v), (x) => fits(x, mat.rollDeg)) })} />
+            <NumberField label={t('field.roll')} value={mat.rollDeg} range={LIMITS.tiltDeg} step={1} unit="°" onChange={(v) => setMat({ rollDeg: clampTo(Math.round(v), (x) => fits(mat.pitchDeg, x)) })} />
           </div>
+          <p className="note note--muted">{t('field.tiltMax', { pitch: maxP, roll: maxR, thin: maxP < 5 || maxR < 5 ? (mat.model === 'custom' ? 2 : 1) : 0 })}</p>
           <p className="note note--muted">{t('field.tiltNote')}</p>
         </>
       )}

@@ -298,8 +298,11 @@ export const en: Messages = {
   // projected image
   'check.projectorImage.pass': (p, f) => `The ${f.len(n(p.w))} × ${f.len(n(p.h))} projected image fills the screen.`,
   'check.projectorImage.small': (p, f) => `The projected image (${f.len(n(p.w))} × ${f.len(n(p.h))}) is smaller than or off the screen and lights only ${p.cover}% of it${p.sides ? ` (${String(p.sides).split(',').join(' / ')} side empty)` : ''}. Move the projector farther from the screen or adjust zoom / position.`,
-  'check.projectorImage.spill': (p, f) => `${p.spill}% of the projected image (${f.len(n(p.w))} × ${f.len(n(p.h))}) falls outside the screen. That light lands on the walls / enclosure and the game picture loses that much resolution. Move the projector closer or zoom in.`,
+  'check.projectorImage.spill': (p, f) => `${p.spill}% of the projected image (${f.len(n(p.w))} × ${f.len(n(p.h))}) falls outside the screen: the edges of the game picture are cut off and land on the walls / enclosure. Move the projector closer or zoom in.`,
   'check.projectorImage.fail': 'The projected image misses the screen. Check the projector position.',
+  'check.plateFloor.pass': (p, f) => `The lowest corner of the tilted swing plate is ${f.len(n(p.low))} above the floor.`,
+  'check.plateFloor.fail': (p, f) => `At this tilt a corner of the swing plate top goes below the floor (lowest point ${f.len(n(p.low))}). Make the plate at least ${f.len(n(p.need))} thick at the ball or reduce the tilt.`,
+  'issue.plate-floor': 'Plate too thin',
   'check.surfaceTilt.notVerified': (p) => `Swing plate tilted ${p.pitch}° front/back and ${p.roll}° side to side: the ${p.product} manual does not state measuring conditions on a tilted hitting surface. Check with the manufacturer before installing.`,
   // projector placement
   'field.projPlacement': 'Placement',
@@ -309,12 +312,13 @@ export const en: Messages = {
   'field.projX': 'Left / right of screen centre',
   'field.projLensY': 'Lens height above the floor',
   'proj.image': 'Projected image',
-  'proj.manualNote': 'Moving the projector changes the size and position of the projected image. Check the picture and the golfer\'s shadow on the screen in the 3D view.',
+  'proj.manualNote': 'The game fills the projector\'s whole 16:9 picture. Closer makes it smaller; farther makes it larger, and what falls outside the screen is cut off. Moving left / right or up / down moves the picture. Check it with the golfer\'s shadow in the 3D view.',
   // swing plate tilt
   'field.plateTilt': '3D swing plate (tilt)',
-  'field.pitch': 'Front / back slope (+ uphill)',
-  'field.roll': 'Side slope (+ ball above feet)',
-  'field.tiltNote': 'The golfer and the swing path tilt with the plate (estimate).',
+  'field.pitch': 'Front / back slope',
+  'field.roll': 'Side slope',
+  'field.tiltNote': 'Front / back +: uphill toward the target · side +: ball above the feet. The plate body stands on the floor and only its top tilts about the ball; the golfer and the swing path tilt with it (estimate).',
+  'field.tiltMax': (p) => `Most this thickness allows: ${p.pitch}° front / back · ${p.roll}° side${p.thin === 2 ? ' — a thicker plate allows more.' : p.thin ? ' — for more, choose "Other mat (enter size)" and make it thicker.' : ''}`,
   // app tools
   'app.fullscreen': 'Full screen',
   'app.exitFullscreen': 'Exit full screen',

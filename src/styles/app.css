@@ -352,3 +352,6 @@ html[lang='ko'] body { word-break: keep-all; overflow-wrap: anywhere; }
 .history { display: flex; gap: 4px; }
 .history .btn:disabled { opacity: .4; cursor: default; }
 @media (max-width: 900px) { .history, .topbar__full { display: none; } }
+
+/* a wrapped label must not push its control below the neighbour's */
+.grid-2--bottom { align-items: end; }

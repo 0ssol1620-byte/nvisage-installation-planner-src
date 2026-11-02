@@ -10,6 +10,8 @@
  * Sensor placement follows the official manual drawings (status MANUAL). Golfer/club and projector
  * geometry are estimates and are labelled as such wherever they are shown.
  */
+import { plateTop } from './plate';
+import type { PlateTop } from './plate';
 import type { DatumStatus, OverheadSpec, PortableSpec, ProductSpec } from '../data/specs/products';
 import { isOverhead } from '../data/specs/products';
 import type { PlannerStateV1 } from './schema';
@@ -44,6 +46,8 @@ type LayoutBase = {
   ball: Vec3;
   equipment: Equipment;
   mat: Box | null;
+  /** tilted top of a 3D swing plate (null when the mat is level) */
+  plateTop: PlateTop | null;
   matRect: Rect2 | null;
   /** hitting insert on catalog mats (centred on the tee) */
   matInsert: Rect2 | null;
@@ -120,7 +124,8 @@ export function computeLayout(state: PlannerStateV1, spec: ProductSpec): Layout 
   if (pj && sc) {
     const z = sc.projectionZ + 0.004;
     const im = pj.image;
-    // The software fits the game into the lit part of the screen; the rest of the 16:9 image is projected black.
+    // The game fills the projector's whole 16:9 picture: what lands outside the screen is cut off (and
+    // lights the wall / enclosure), an image smaller than the screen leaves the rest of the screen dark.
     const lit = {
       minX: Math.max(im.minX, -sc.widthM / 2), maxX: Math.min(im.maxX, sc.widthM / 2),
       minY: Math.max(im.minY, sc.bottomM), maxY: Math.min(im.maxY, sc.bottomM + sc.heightM),
@@ -150,6 +155,7 @@ export function computeLayout(state: PlannerStateV1, spec: ProductSpec): Layout 
     ball,
     equipment: eq,
     mat: m ? { center: [m.centerX, m.heightM / 2, m.centerZ], size: [m.widthM, Math.max(m.heightM, 0.001), m.depthM], rotationY: 0 } : null,
+    plateTop: m && (frame.pitchDeg || frame.rollDeg) ? plateTop(m.centerX, m.centerZ, m.widthM, m.depthM, [state.tee.xM, hittingSurfaceY, state.tee.zM], frame) : null,
     matRect: m ? rectFromCentre(m.centerX, m.centerZ, m.widthM, m.depthM) : null,
     matInsert: m?.insert ? rectFromCentre(state.tee.xM, state.tee.zM, m.insert.widthM, m.insert.depthM) : null,
     screen: sc ? { center: [0, sc.bottomM + sc.heightM / 2, sc.planeZ], widthM: sc.widthM, heightM: sc.heightM, bottomM: sc.bottomM, planeZ: sc.planeZ, projectionZ: sc.projectionZ, curve: sc.curve } : null,
