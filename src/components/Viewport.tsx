@@ -187,7 +187,7 @@ export function Viewport({ layout, checks }: { layout: Layout | null; checks: Do
                     }}
                     className={`dim-label dim-${d.kind}${d.tone ? ` dim--${d.tone}` : ''}`}
                   >
-                    {t(d.labelKey)} <span className="tabular">{fmt.len(d.valueM)}</span>
+                    {t(d.labelKey)} <span className="tabular">{fmt.len(d.valueM)}{d.valueMaxM !== undefined && `–${fmt.len(d.valueMaxM)}`}</span>
                   </span>
                 );
               })}

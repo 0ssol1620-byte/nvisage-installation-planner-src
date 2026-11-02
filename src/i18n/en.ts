@@ -110,11 +110,11 @@ export const en: Messages = {
   'check.encDepth.pass': (p, f) => `Enclosure depth ${f.len(n(p.depth))} fits the room (front edge ${f.len(n(p.total))} from the front wall).`,
   'check.encDepth.fail': (p, f) => `Enclosure front edge is ${f.len(n(p.by))} beyond the back wall. Choose a shorter depth.`,
 
-  'check.mountHeight.pass': (p, f) => `The hitting surface is ${f.len(n(p.surface))} below the ceiling, within the sensor mount height range.`,
+  'check.mountHeight.pass': (p, f) => `The hitting surface is ${surfaceEn(p, f)} below the ceiling, within the sensor mount height range.`,
   'check.mountHeight.fail': (p, f) =>
     n(p.below) > 0
-      ? `The hitting surface is ${f.len(n(p.surface))} below the ceiling, ${f.len(n(p.below))} under the minimum mount height. The sensor mounts directly to the ceiling, so the ceiling must be at least ${f.len(n(p.minCeiling))}. For lower ceilings we recommend NEO-E.`
-      : `The hitting surface is ${f.len(n(p.surface))} below the ceiling, ${f.len(n(p.above))} over the maximum mount height. The sensor mounts directly to the ceiling, so the ceiling must be at most ${f.len(n(p.maxCeiling))}. NEO-E installs at any ceiling height.`,
+      ? `The hitting surface is ${surfaceEn(p, f)} below the ceiling, ${f.len(n(p.below))} under the minimum mount height. The sensor mounts directly to the ceiling, so the ceiling must be at least ${f.len(n(p.minCeiling))}. For lower ceilings we recommend NEO-E.`
+      : `The hitting surface is ${surfaceEn(p, f)} below the ceiling, ${f.len(n(p.above))} over the maximum mount height. The sensor mounts directly to the ceiling, so the ceiling must be at most ${f.len(n(p.maxCeiling))}. NEO-E installs at any ceiling height.`,
   'check.sensorInRoom.pass': (p, f) => `Sensor fits inside the room at the ${f.len(n(p.offset))} lens-to-tee distance.`,
   'check.sensorInRoom.failFront': (p, f) => `Sensor would sit ${f.len(n(p.by))} beyond the front wall. Move the tee further back.`,
   'check.sensorInRoom.failSide': (p, f) => `Sensor body extends ${f.len(n(p.by))} beyond a side wall.`,
@@ -319,8 +319,9 @@ export const en: Messages = {
   'field.roll': 'Side slope',
   'field.tiltNote': 'Front / back +: uphill toward the target · side +: ball above the feet. The plate body stands on the floor and its top tilts about the plate centre (thickness = height at the centre). When the ball rises or falls, the hitting surface → ceiling (sensor) height changes with it; the golfer and the swing path tilt too (estimate).',
   'field.tiltSurface': (p, f) => p.onAxis
-    ? `The ball is on the tilt axis (plate centre), so the hitting surface at the ball stays ${f.len(n(p.now))} and only the feet rise or fall. If the ball sits off the centre, enter the distance in "Centre → ball".`
+    ? `The ball is on the tilt axis (plate centre), so the hitting surface at the ball stays ${f.len(n(p.now))}; across the sensor's measuring area the height still varies. If the ball sits off the centre, enter the distance in "Centre → ball".`
     : `Hitting surface at the ball ${f.len(n(p.now))} (level: ${f.len(n(p.base))}, ${Number(p.now) >= Number(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}) — the hitting surface → ceiling (sensor) height ${Number(p.now) >= Number(p.base) ? 'drops' : 'grows'} by the same amount.`,
+  'field.tiltSpan': (p, f) => `Hitting surface → ceiling over the sensor's measuring area: ${f.len(n(p.lo))}–${f.len(n(p.hi))} (${f.len(n(p.ball))} at the ball). The whole area must be inside the mount height range.`,
   'field.ballOffset': 'Centre → ball (+ ball side)',
   'field.tiltMax': (p) => `Most this thickness allows: ${p.pitch}° front / back · ${p.roll}° side${p.thin === 2 ? ' — a thicker plate allows more.' : p.thin ? ' — for more, choose "Other mat (enter size)" and make it thicker.' : ''}`,
   // app tools
@@ -366,3 +367,10 @@ export const en: Messages = {
   'issue.beam-golfer': 'Golfer shadow',
   'issue.beam-enclosure': 'Beam vs enclosure',
 };
+
+/** surface → ceiling: one value, or over a tilted measuring area its range (and the value at the ball) */
+function surfaceEn(p: Record<string, unknown>, f: { len: (m: number) => string }): string {
+  return p.spanLo !== undefined
+    ? `${f.len(Number(p.spanLo))}–${f.len(Number(p.spanHi))} over the tilted measuring area (${f.len(Number(p.surface))} at the ball)`
+    : f.len(Number(p.surface));
+}

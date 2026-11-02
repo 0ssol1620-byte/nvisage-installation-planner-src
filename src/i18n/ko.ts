@@ -110,11 +110,11 @@ export const ko: Messages = {
   'check.encDepth.pass': (p, f) => `인클로저 깊이 ${f.len(n(p.depth))}가 방에 들어갑니다(앞벽에서 전면 프레임까지 ${f.len(n(p.total))}).`,
   'check.encDepth.fail': (p, f) => `인클로저 전면 프레임이 뒷벽 밖으로 ${f.len(n(p.by))} 나갑니다. 더 짧은 깊이를 선택하세요.`,
 
-  'check.mountHeight.pass': (p, f) => `타석 면에서 천장까지 ${f.len(n(p.surface))}로 센서 설치 높이 범위 안에 있습니다.`,
+  'check.mountHeight.pass': (p, f) => `타석 면에서 천장까지 ${surfaceKo(p, f)}로 센서 설치 높이 범위 안에 있습니다.`,
   'check.mountHeight.fail': (p, f) =>
     n(p.below) > 0
-      ? `타석 면에서 천장까지 ${f.len(n(p.surface))}로 최소 설치 높이보다 ${f.len(n(p.below))} 낮습니다. 센서는 천장에 직접 설치하므로 천장 높이가 ${f.len(n(p.minCeiling))} 이상이어야 합니다. 천장이 낮은 공간에는 NEO-E를 권장합니다.`
-      : `타석 면에서 천장까지 ${f.len(n(p.surface))}로 최대 설치 높이보다 ${f.len(n(p.above))} 높습니다. 센서는 천장에 직접 설치하므로 천장 높이가 ${f.len(n(p.maxCeiling))} 이하여야 합니다. 천장 높이와 관계없이 설치할 수 있는 NEO-E도 검토해 보세요.`,
+      ? `타석 면에서 천장까지 ${surfaceKo(p, f)}로 최소 설치 높이보다 ${f.len(n(p.below))} 낮습니다. 센서는 천장에 직접 설치하므로 천장 높이가 ${f.len(n(p.minCeiling))} 이상이어야 합니다. 천장이 낮은 공간에는 NEO-E를 권장합니다.`
+      : `타석 면에서 천장까지 ${surfaceKo(p, f)}로 최대 설치 높이보다 ${f.len(n(p.above))} 높습니다. 센서는 천장에 직접 설치하므로 천장 높이가 ${f.len(n(p.maxCeiling))} 이하여야 합니다. 천장 높이와 관계없이 설치할 수 있는 NEO-E도 검토해 보세요.`,
   'check.sensorInRoom.pass': (p, f) => `렌즈–티 거리 ${f.len(n(p.offset))}에서 센서가 방 안에 들어갑니다.`,
   'check.sensorInRoom.failFront': (p, f) => `센서가 앞벽 밖으로 ${f.len(n(p.by))} 벗어납니다. 티를 뒤로 옮기세요.`,
   'check.sensorInRoom.failSide': (p, f) => `센서 본체가 옆벽 밖으로 ${f.len(n(p.by))} 벗어납니다.`,
@@ -319,8 +319,9 @@ export const ko: Messages = {
   'field.roll': '좌우 경사',
   'field.tiltNote': '앞뒤 +: 목표 방향이 높은 오르막 · 좌우 +: 공이 발보다 높음. 플레이트 바닥은 바닥면에 놓이고 윗면이 플레이트 중앙을 축으로 기울어집니다(두께 = 중앙 높이). 공 위치 높이가 바뀌면 타석→천장(센서) 높이도 함께 바뀌고, 골퍼와 스윙 궤적도 함께 기울어집니다(추정).',
   'field.tiltSurface': (p, f) => p.onAxis
-    ? `공이 기울기 축(플레이트 중앙) 위에 있어 공 위치 타석 높이는 ${f.len(n(p.now))} 그대로이고, 발 쪽만 오르내립니다. 공이 중앙에서 떨어져 있으면 "중앙 → 공"에 거리를 입력하세요.`
+    ? `공이 기울기 축(플레이트 중앙) 위에 있어 공 위치 타석 높이는 ${f.len(n(p.now))} 그대로입니다. 다만 센서가 보는 측정 영역 안에서는 위치마다 높이가 달라집니다. 공이 중앙에서 떨어져 있으면 "중앙 → 공"에 거리를 입력하세요.`
     : `공 위치 타석 높이 ${f.len(n(p.now))} (수평일 때 ${f.len(n(p.base))}, ${Number(p.now) >= Number(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}) — 타석→천장(센서) 높이도 그만큼 ${Number(p.now) >= Number(p.base) ? '줄어듭니다' : '늘어납니다'}.`,
+  'field.tiltSpan': (p, f) => `센서 측정 영역의 타석→천장: ${f.len(n(p.lo))}–${f.len(n(p.hi))} (공 위치 ${f.len(n(p.ball))}). 영역 전체가 설치 높이 범위 안에 있어야 합니다.`,
   'field.ballOffset': '중앙 → 공 (+ 공 쪽)',
   'field.tiltMax': (p) => `현재 두께로 가능한 최대: 앞뒤 ${p.pitch}° · 좌우 ${p.roll}°${p.thin === 2 ? ' — 두께를 늘리면 더 기울일 수 있습니다.' : p.thin ? ' — 더 기울이려면 매트를 "기타 매트(크기 직접 입력)"로 바꾸고 두께를 늘리세요.' : ''}`,
   // app tools
@@ -370,4 +371,11 @@ export const ko: Messages = {
 function sidesKo(s: string): string {
   const k: Record<string, string> = { left: '왼쪽', right: '오른쪽', top: '위', bottom: '아래' };
   return s.split(',').map((x) => k[x] ?? x).join('·');
+}
+
+/** surface → ceiling: one value, or over a tilted measuring area its range (and the value at the ball) */
+function surfaceKo(p: Record<string, unknown>, f: { len: (m: number) => string }): string {
+  return p.spanLo !== undefined
+    ? `기울어진 측정 영역에서 ${f.len(Number(p.spanLo))}–${f.len(Number(p.spanHi))}(공 위치 ${f.len(Number(p.surface))})`
+    : f.len(Number(p.surface));
 }

@@ -222,19 +222,24 @@ function overheadChecks(state: PlannerStateV1, spec: OverheadSpec, L: OverheadLa
   const out: DomainCheck[] = [];
   const range: [number, number] = [inToM(spec.mountHeightIn.min), inToM(spec.mountHeightIn.max)];
   const h = L.mountHeightFromSurfaceM;
-  const hStatus = mountHeightStatus(h, range);
-  const surfaceY = L.mountHeightFromFloorM - h;
+  // a tilted plate: every point of the measuring area must be inside the range
+  const sp = L.mountHeightSpanM;
+  const lo = sp ? sp.min : h;
+  const hi = sp ? sp.max : h;
+  const hStatus: DomainStatus = mountHeightStatus(lo, range) === 'PASS' && mountHeightStatus(hi, range) === 'PASS' ? 'PASS' : 'FAIL';
+  const top = L.mountHeightFromFloorM;
   out.push({
     id: 'sensor-mount-height', category: 'sensor', status: hStatus,
     messageKey: `check.mountHeight.${hStatus.toLowerCase()}`,
     params: {
-      below: Math.max(0, range[0] - h),
-      above: Math.max(0, h - range[1]),
+      below: Math.max(0, range[0] - lo),
+      above: Math.max(0, hi - range[1]),
       surface: h,
+      ...(sp && hi - lo >= 0.0005 ? { spanLo: lo, spanHi: hi } : {}),
       // ceiling heights (from the floor) that put hitting surface → ceiling inside the range
       // whole millimetres inward, so the stated limit itself passes (2.9501 m must not read "2.950 m")
-      minCeiling: Math.ceil((range[0] + surfaceY) * 1000) / 1000,
-      maxCeiling: Math.floor((range[1] + surfaceY) * 1000) / 1000,
+      minCeiling: Math.ceil((range[0] + (top - lo)) * 1000) / 1000,
+      maxCeiling: Math.floor((range[1] + (top - hi)) * 1000) / 1000,
     },
     value: h, requiredRange: range, sources: [...spec.mountHeightIn.cites, ...spec.mountHeightDatum.cites],
     confidence: 'manual_drawing', datumNote: spec.mountHeightDatum.note, boxes: [sensorBox(L)],
