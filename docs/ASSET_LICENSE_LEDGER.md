@@ -18,3 +18,4 @@
 
 Rule: anything without ✓ in "Approved" must not ship in a customer build. The build gate already blocks GLB/CAD files.
 | sensor-n1 / sensor-n2 / sensor-neo-e (`src/assets/models/*.glb`) | 2026-10-12 | NVISAGE (company CAD, exterior shell only) | `source-assets-private/preview-glb/*.preview.glb` → `scripts/cad/publish_glb.py` (metadata removed) + meshopt | Company asset | Product owner approved for public use 2026-10-12 (DL-35) | yes | private previews + build reports | ✓ owner approval |
+| golfer figure (`src/assets/golfer/golfer.glb` + textures) | 2026-11-02 | Microsoft (Rocketbox Avatar Library, Male_Adult_02) | github.com/microsoft/Microsoft-Rocketbox — FBX converted to GLB (geometry + skin only), textures resized to 512 px JPG/PNG | MIT | Yes (notice kept: `src/assets/golfer/LICENSE-Rocketbox.md`) | yes | upstream LICENSE | ✓ MIT |

@@ -3,6 +3,9 @@ import type { DomainCheck, DomainStatus, Verdict } from '../domain/rules';
 import { useT } from '../lib/hooks';
 import { usePlanner } from '../store/plannerStore';
 import { serializeState } from '../domain/schema';
+import { PRODUCTS } from '../data/specs/products';
+import { enclosureById, matById, projectorById } from '../data/carls';
+import { computeLayout } from '../domain/layout';
 
 const ICON: Record<DomainStatus, string> = { PASS: '✓', CAUTION: '!', FAIL: '✕', NOT_VERIFIED: '?', NOT_EVALUATED: '–' };
 
@@ -58,6 +61,7 @@ export function ResultsPanel({ checks, verdict }: { checks: DomainCheck[]; verdi
       </section>
       <section className="panel-section">
         <ShareButton />
+        <SummaryButton checks={checks} verdictKey={verdict.headlineKey} />
         <p className="disclaimer">{t('verdict.disclaimer')}</p>
       </section>
     </div>
@@ -111,6 +115,58 @@ function ShareButton() {
         }}
       >
         {t('share.copy')}
+      </button>
+      <span className="share__msg" role="status">{msg}</span>
+    </div>
+  );
+}
+
+/** Plain-text build summary for e-mail / chat: equipment, positions and what still needs attention. */
+function SummaryButton({ checks, verdictKey }: { checks: DomainCheck[]; verdictKey: string }) {
+  const { t, fmt } = useT();
+  const s = usePlanner((st) => st.state);
+  const [msg, setMsg] = useState<string | null>(null);
+  const build = () => {
+    const spec = PRODUCTS[s.product];
+    const L = computeLayout(s, spec);
+    const enc = enclosureById(s.enclosure.model);
+    const mat = s.mat.model === 'custom' ? null : matById(s.mat.model);
+    const pj = projectorById(s.projector.model);
+    const P = L.projector;
+    const lines = [
+      t('summary.title'),
+      '',
+      `${t('panel.space')}: ${fmt.len(s.room.widthM)} × ${fmt.len(s.room.depthM)} × ${fmt.len(s.room.heightM)}`,
+      `${t('panel.sensor')}: ${spec.displayName}`,
+      `${t('panel.screen')}: ${enc ? `${enc.family} ${enc.listing}` : t('field.encNone')}`,
+      `${t('field.mat')}: ${s.mat.enabled ? (mat ? mat.listing : `${fmt.len(s.mat.widthM)} × ${fmt.len(s.mat.depthM)} × ${fmt.len(s.mat.heightM)}`) : '—'}${s.mat.pitchDeg || s.mat.rollDeg ? ` (${s.mat.pitchDeg}° / ${s.mat.rollDeg}°)` : ''}`,
+      `${t('panel.projector')}: ${pj ? `${pj.name} · ${t('field.throwRatio')} ${s.projector.throwRatio}` : '—'}${P ? ` · ${t('proj.distance')} ${fmt.len(P.distanceM)} · ${t('proj.image')} ${fmt.len(P.imageWM)} × ${fmt.len(P.imageHM)}` : ''}`,
+      `${t('dim.screenToTee')}: ${L.screen ? fmt.len(s.tee.zM - L.screen.planeZ) : '—'} · ${t('field.teeX')}: ${fmt.len(s.tee.xM)}`,
+      `${t('panel.golfer')}: ${fmt.len(s.golfer.heightM)} · ${t(`club.${s.golfer.club}`)} · ${t(`field.${s.handedness}`)}`,
+      '',
+      t(verdictKey),
+      ...checks.filter((c) => c.status !== 'PASS' && c.status !== 'NOT_EVALUATED').map((c) => `- [${t(`status.${c.status}`)}] ${t(c.messageKey, c.params?.club ? { ...c.params, club: t(`club.${c.params.club}`) } : c.params)}`),
+      '',
+      window.location.href,
+    ];
+    return lines.join('\n');
+  };
+  return (
+    <div className="share">
+      <button
+        type="button"
+        className="btn btn--ghost"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(build());
+            setMsg(t('share.summaryCopied'));
+          } catch {
+            setMsg(t('share.failed'));
+          }
+          window.setTimeout(() => setMsg(null), 2500);
+        }}
+      >
+        {t('share.summary')}
       </button>
       <span className="share__msg" role="status">{msg}</span>
     </div>

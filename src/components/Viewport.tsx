@@ -1,5 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { DimensionLine, Layout } from '../domain/layout';
+import type { DomainCheck } from '../domain/rules';
+import { SWING_CAUTION_M } from '../domain/rules';
+import { issueAnchor, visibleIssues } from '../scene/IssueMarkers';
+import { useDragFeedback } from '../scene/teeDrag';
 import type { CameraPreset, LayerId } from '../domain/schema';
 import type { LabelAnchor } from '../scene/LabelProjector';
 import { useT } from '../lib/hooks';
@@ -18,7 +22,8 @@ const PRIORITY: Record<DimensionLine['kind'], number> = { official: 0, swing: 1,
 
 /** Hide dimensions that run along the orthographic viewing axis (they would collapse to a point). */
 export function visibleDims(dims: DimensionLine[], preset: CameraPreset): DimensionLine[] {
-  if (preset === '3d') return dims;
+  // the ball-side swing radius reads best from above; in 3D it would crowd the mat
+  if (preset === '3d') return dims.filter((d) => d.id !== 'swing-radius-front' && d.id !== 'swing-clear-front');
   const axis = preset === 'top' ? 1 : preset === 'side' ? 0 : 2;
   return dims.filter((d) => {
     const v = [d.to[0] - d.from[0], d.to[1] - d.from[1], d.to[2] - d.from[2]];
@@ -27,7 +32,22 @@ export function visibleDims(dims: DimensionLine[], preset: CameraPreset): Dimens
   });
 }
 
-export function Viewport({ layout }: { layout: Layout | null }) {
+/** Dimensions that belong to a requirement take its colour when it is not met. */
+const DIM_CHECK: Record<string, string> = {
+  'mount-height': 'sensor-mount-height', 'swing-top': 'swing-ceiling', 'screen-to-tee': 'tee-vs-screen', throw: 'projector-in-room',
+};
+function toned(dims: DimensionLine[], checks: DomainCheck[]): DimensionLine[] {
+  return dims.map((d) => {
+    if (d.id.startsWith('swing-clear-')) {
+      const tone = d.valueM <= 0 ? 'FAIL' : d.valueM < SWING_CAUTION_M ? 'CAUTION' : undefined;
+      return tone ? { ...d, tone } : d;
+    }
+    const c = DIM_CHECK[d.id] && checks.find((x) => x.id === DIM_CHECK[d.id]);
+    return c && (c.status === 'FAIL' || c.status === 'CAUTION') ? { ...d, tone: c.status } : d;
+  });
+}
+
+export function Viewport({ layout, checks }: { layout: Layout | null; checks: DomainCheck[] }) {
   const { t, fmt } = useT();
   const state = usePlanner((s) => s.state);
   const plan2d = usePlanner((s) => s.plan2d);
@@ -39,17 +59,62 @@ export function Viewport({ layout }: { layout: Layout | null }) {
   const show3d = WEBGL && !contextLost && !plan2d;
 
   const dims = useMemo(
-    () => (layout && state.view.layers.dimensions ? visibleDims(layout.dimensions, state.view.camera) : []),
-    [layout, state.view.layers.dimensions, state.view.camera],
+    () => (layout && state.view.layers.dimensions ? toned(visibleDims(layout.dimensions, state.view.camera), checks) : []),
+    [layout, state.view.layers.dimensions, state.view.camera, checks],
   );
+  const issues = useMemo(() => (layout ? visibleIssues(checks) : []), [layout, checks]);
   const anchors: LabelAnchor[] = useMemo(
-    () => (state.view.layers.labels ? dims.map((d) => ({
-      id: d.id,
-      position: [(d.from[0] + d.to[0]) / 2, (d.from[1] + d.to[1]) / 2, (d.from[2] + d.to[2]) / 2],
-      priority: PRIORITY[d.kind],
-    })) : []),
-    [dims, state.view.layers.labels],
+    () => [
+      // problems first: their labels win the space
+      ...issues.map((c) => ({ id: `issue:${c.id}`, position: issueAnchor(c), priority: -1 })),
+      ...(state.view.layers.labels ? dims.map((d) => ({
+        id: d.id,
+        position: [(d.from[0] + d.to[0]) / 2, (d.from[1] + d.to[1]) / 2, (d.from[2] + d.to[2]) / 2] as [number, number, number],
+        priority: PRIORITY[d.kind] + (d.tone ? -0.5 : 0),
+      })) : []),
+    ],
+    [dims, issues, state.view.layers.labels],
   );
+  const blockedId = useDragFeedback((s) => s.blockedId);
+  const counts = { fail: checks.filter((c) => c.status === 'FAIL').length, caution: checks.filter((c) => c.status === 'CAUTION').length };
+  const saveSnapshot = () => {
+    const url = cameraApi.snapshot?.();
+    const stage = stageRef.current;
+    if (!url || !stage) return;
+    const img = new Image();
+    img.onload = () => {
+      const r = stage.getBoundingClientRect();
+      const k = img.width / Math.max(1, r.width);
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const g = c.getContext('2d')!;
+      g.drawImage(img, 0, 0);
+      // labels live in the DOM: draw the visible ones on top of the picture
+      stage.querySelectorAll<HTMLElement>('.label-layer > span').forEach((el) => {
+        if (el.style.visibility === 'hidden') return;
+        const b = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        const x = (b.left - r.left) * k, y = (b.top - r.top) * k, w = b.width * k, h = b.height * k;
+        g.fillStyle = cs.backgroundColor;
+        g.strokeStyle = cs.borderTopColor;
+        g.lineWidth = k;
+        g.beginPath();
+        g.roundRect(x, y, w, h, 6 * k);
+        g.fill();
+        g.stroke();
+        g.fillStyle = cs.color;
+        g.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * k}px ${cs.fontFamily}`;
+        g.textBaseline = 'middle';
+        g.fillText(el.textContent ?? '', x + parseFloat(cs.paddingLeft) * k, y + h / 2);
+      });
+      const a = document.createElement('a');
+      a.href = c.toDataURL('image/png');
+      a.download = `nvisage-plan-${new Date().toISOString().slice(0, 10)}.png`;
+      a.click();
+    };
+    img.src = url;
+  };
 
   const views: CameraPreset[] = ['3d', 'top', 'side', 'front'];
   const layers: LayerId[] = layout?.kind === 'portable'
@@ -58,7 +123,7 @@ export function Viewport({ layout }: { layout: Layout | null }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [isFull, setIsFull] = useState(false);
   useEffect(() => {
-    const on = () => setIsFull(!!document.fullscreenElement);
+    const on = () => setIsFull(document.fullscreenElement === stageRef.current);
     document.addEventListener('fullscreenchange', on);
     return () => document.removeEventListener('fullscreenchange', on);
   }, []);
@@ -92,10 +157,26 @@ export function Viewport({ layout }: { layout: Layout | null }) {
                 resetCounter={resetCounter}
                 onModelKind={setModelKind}
                 onContextLost={() => setContextLost(true)}
+                checks={checks}
               />
             </Suspense>
             <div className="label-layer" aria-label={t('layer.dimensions')}>
               {anchors.map((a) => {
+                if (a.id.startsWith('issue:')) {
+                  const c = issues.find((x) => `issue:${x.id}` === a.id)!;
+                  return (
+                    <span
+                      key={a.id}
+                      ref={(el) => {
+                        if (el) labelElements.set(a.id, el);
+                        else labelElements.delete(a.id);
+                      }}
+                      className={`issue-label issue-label--${c.status}`}
+                    >
+                      <span aria-hidden="true">{c.status === 'FAIL' ? '✕' : c.status === 'CAUTION' ? '!' : '?'}</span> {t(`issue.${c.id}`)}
+                    </span>
+                  );
+                }
                 const d = dims.find((x) => x.id === a.id)!;
                 return (
                   <span
@@ -104,7 +185,7 @@ export function Viewport({ layout }: { layout: Layout | null }) {
                       if (el) labelElements.set(a.id, el);
                       else labelElements.delete(a.id);
                     }}
-                    className={`dim-label dim-${d.kind}`}
+                    className={`dim-label dim-${d.kind}${d.tone ? ` dim--${d.tone}` : ''}`}
                   >
                     {t(d.labelKey)} <span className="tabular">{fmt.len(d.valueM)}</span>
                   </span>
@@ -124,6 +205,14 @@ export function Viewport({ layout }: { layout: Layout | null }) {
         )}
 
         {layout && show3d && (
+          <div className={`issue-summary ${counts.fail ? 'issue-summary--FAIL' : counts.caution ? 'issue-summary--CAUTION' : 'issue-summary--PASS'}`} role="status">
+            {counts.fail || counts.caution ? t('issues.title', counts) : t('issues.none')}
+          </div>
+        )}
+        {blockedId && show3d && (
+          <div className="drag-toast" role="alert">{t('drag.blocked', { reason: t(`issue.${blockedId}`) })}</div>
+        )}
+        {layout && show3d && (
           <div className="viewport__overlay">
             <div className="layer-toggles" role="group" aria-label={t('layer.legend')}>
               {layers.map((l) => {
@@ -142,11 +231,14 @@ export function Viewport({ layout }: { layout: Layout | null }) {
           <div className="view-tools" role="group" aria-label={t('aria.camera')}>
             <button type="button" className="icon-btn" aria-label={t('view.zoomIn')} title={t('view.zoomIn')} onClick={() => cameraApi.zoom(1.2)}>+</button>
             <button type="button" className="icon-btn" aria-label={t('view.zoomOut')} title={t('view.zoomOut')} onClick={() => cameraApi.zoom(1 / 1.2)}>−</button>
+            <button type="button" className="icon-btn" aria-label={t('view.snapshot')} title={t('view.snapshot')} onClick={saveSnapshot}>
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.2" r="3.3" fill="none" stroke="currentColor" strokeWidth="1.8"/></svg>
+            </button>
             <button
               type="button"
               className="icon-btn"
-              aria-label={t(isFull ? 'view.exitFullscreen' : 'view.fullscreen')}
-              title={t(isFull ? 'view.exitFullscreen' : 'view.fullscreen')}
+              aria-label={t(isFull ? 'view.exitFullscreen' : 'view.fullscreenView')}
+              title={t(isFull ? 'view.exitFullscreen' : 'view.fullscreenView')}
               aria-pressed={isFull}
               onClick={() => {
                 const el = stageRef.current;

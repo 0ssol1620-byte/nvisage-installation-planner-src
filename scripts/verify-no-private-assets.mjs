@@ -16,7 +16,8 @@ const FORBIDDEN_TEXT = [
   '7f5dafaebb9156d94f6a755574d2c77b52a5e6be74911bd8f7fa31c569ac0e36',
   '03569e7296c131f70d4f592fe9846ece03e0b87976970ae34966568282fcebc4',
 ];
-const APPROVED_MODEL = /^sensor-(n1|n2|neo-e)-[\w-]{8}\.glb$/;
+// DL-35 product models + the MIT-licensed golfer figure (Microsoft Rocketbox, DL-41)
+const APPROVED_MODEL = /^(sensor-(n1|n2|neo-e)|golfer)-[\w-]{8}\.glb$/;
 // source metadata that must have been stripped by scripts/cad/publish_glb.py
 const MODEL_FORBIDDEN = ['sourceCad', '.stp', 'previewOnly', 'G4F-1300G', 'LM-ES-ASSY', 'N2-5000G'];
 const TEXT_EXT = new Set(['.js', '.css', '.html', '.json', '.txt', '.svg', '.webmanifest']);

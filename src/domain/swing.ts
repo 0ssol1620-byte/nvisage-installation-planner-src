@@ -267,11 +267,43 @@ export function swingPose(heightM: number, clubId: ClubId, t: number): SwingPose
 
 // ---------------------------------------------------------------- world mapping + envelope
 
-export type GolferFrame = { origin: Vec3; handed: 'right' | 'left' };
+/**
+ * World placement of the golfer: origin = ball on the hitting surface. A tilted 3D swing plate turns the
+ * whole golfer about the ball: pitch about +X (+ = uphill, the target side −Z higher), then roll about +Z
+ * (+ = ball above the feet, i.e. the ball side higher).
+ */
+export type GolferFrame = { origin: Vec3; handed: 'right' | 'left'; pitchDeg?: number; rollDeg?: number };
+
+/** Rotation of the golfer frame as Euler XYZ angles (rad) — matrix Rx(pitch) · Rz(roll toward the ball side). */
+export function frameEuler(f: GolferFrame): Vec3 {
+  const m = f.handed === 'right' ? 1 : -1;
+  return [rad(f.pitchDeg ?? 0), 0, rad(m * (f.rollDeg ?? 0))];
+}
 
 export function toWorld(p: Vec3, f: GolferFrame): Vec3 {
   const m = f.handed === 'right' ? 1 : -1;
-  return [f.origin[0] + m * p[0], f.origin[1] + p[1], f.origin[2] + p[2]];
+  let x = m * p[0];
+  let y = p[1];
+  let z = p[2];
+  if (f.pitchDeg || f.rollDeg) {
+    const [ax, , az] = frameEuler(f);
+    // Rz first (applied to the vector), then Rx
+    const cz = Math.cos(az), sz = Math.sin(az);
+    const x1 = x * cz - y * sz;
+    const y1 = x * sz + y * cz;
+    const cx = Math.cos(ax), sx = Math.sin(ax);
+    x = x1;
+    y = y1 * cx - z * sx;
+    z = y1 * sx + z * cx;
+  }
+  return [f.origin[0] + x, f.origin[1] + y, f.origin[2] + z];
+}
+
+/** Stance centre (between the ankles) on the hitting surface, world. */
+export function stanceCentre(heightM: number, clubId: ClubId, f: GolferFrame): Vec3 {
+  const s = setupOf(heightM, clubId);
+  const a = s.ankles;
+  return toWorld([(a.lead[0] + a.trail[0]) / 2, 0, (a.lead[2] + a.trail[2]) / 2], f);
 }
 
 export type SwingSample = { t: number; head: Vec3; hands: Vec3; gripEnd: Vec3; headR: number };

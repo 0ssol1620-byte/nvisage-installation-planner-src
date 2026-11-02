@@ -1,35 +1,33 @@
 import { Line } from '@react-three/drei';
-import { useThree } from '@react-three/fiber';
-import { cloneElement, useEffect, useMemo } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { Layout, Vec3 } from '../domain/layout';
 import type { ScreenMaterialId } from '../data/carls';
 import screenUrl from '../assets/screens/murlie-screen.jpg';
+import { useSwingClock } from '../store/swingClock';
+import { OCCLUDER_LAYER } from './RiggedGolfer';
 
 /** MURLIE software screenshot (MURLIE Marketing Assets / Murlie1.png), 1800 × 944. */
 const IMAGE_ASPECT = 1800 / 944;
 
-/** Projected black around the image (the projector still lights the bars, just dark). */
-const BAR = '#121415';
-
 /**
- * The whole game image fitted inside the screen (contain: never cropped, never stretched), with dark
- * bars filling the rest. Drawn into a canvas at the screen aspect so flat and curved screens map it the same way.
- * Loads without suspending the canvas; re-renders on arrival.
+ * The game picture the software draws into the lit part of the screen: the whole screenshot fitted inside
+ * (contain: never cropped, never stretched), black around it. A resized canvas needs a new texture
+ * (WebGL texture storage is fixed at first upload). Loads without suspending the canvas.
  */
-function useScreenTexture(url: string, w: number, h: number) {
+function useContentTexture(url: string, w: number, h: number) {
   const invalidate = useThree((s) => s.invalidate);
   const img = useMemo(() => {
     const i = new Image();
     i.src = url;
     return i;
   }, [url]);
-  // A resized canvas needs a new texture (WebGL texture storage is fixed at first upload).
-  const aspect = Math.round((w / h) * 1000) / 1000;
+  const aspect = Math.round((w / Math.max(h, 1e-3)) * 1000) / 1000;
   const tex = useMemo(() => {
     const canvas = document.createElement('canvas');
-    canvas.width = aspect >= 1 ? 2048 : Math.round(2048 * aspect);
-    canvas.height = aspect >= 1 ? Math.round(2048 / aspect) : 2048;
+    canvas.width = aspect >= 1 ? 2048 : Math.max(16, Math.round(2048 * aspect));
+    canvas.height = aspect >= 1 ? Math.max(16, Math.round(2048 / aspect)) : 2048;
     const t = new THREE.CanvasTexture(canvas);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
@@ -40,7 +38,7 @@ function useScreenTexture(url: string, w: number, h: number) {
     const canvas = tex.image as HTMLCanvasElement;
     const draw = () => {
       const g = canvas.getContext('2d')!;
-      g.fillStyle = BAR;
+      g.fillStyle = '#000000';
       g.fillRect(0, 0, canvas.width, canvas.height);
       if (img.complete && img.naturalWidth) {
         const k = Math.min(canvas.width / IMAGE_ASPECT, canvas.height);
@@ -57,7 +55,7 @@ function useScreenTexture(url: string, w: number, h: number) {
   return tex;
 }
 
-/** Lit: projected image, slightly darker on the high-contrast gray fabric. Unlit: bare fabric. */
+/** Lit: projected image, slightly darker on the high-contrast gray fabric. Bare: fabric with the projector off. */
 const FABRIC: Record<ScreenMaterialId, { lit: string; bare: string }> = {
   standard: { lit: '#F4F4F2', bare: '#CFD1CD' },
   preferred: { lit: '#F8F8F6', bare: '#D5D7D3' },
@@ -65,17 +63,162 @@ const FABRIC: Record<ScreenMaterialId, { lit: string; bare: string }> = {
   gray: { lit: '#C9CCCC', bare: '#8C9090' },
 };
 
-/** Impact screen (flat or curved) showing the MURLIE screen, plus the Carl's Place enclosure frame. */
+// ---------------------------------------------------------------------------- projector light + shadow
+
+/**
+ * The projector is a camera at the lens with an off-axis frustum through the projected image. Its depth
+ * pass (golfer, club, sensor: OCCLUDER_LAYER) tells the screen where the light is blocked — the shadow the
+ * golfer casts on the picture.
+ */
+const SHADOW_W = 1024;
+const SHADOW_H = 576;
+const pass = {
+  rt: null as THREE.WebGLRenderTarget | null,
+  cam: new THREE.PerspectiveCamera(),
+  vp: new THREE.Matrix4(),
+};
+function shadowTarget(): THREE.WebGLRenderTarget {
+  if (!pass.rt) {
+    const depthTexture = new THREE.DepthTexture(SHADOW_W, SHADOW_H);
+    pass.rt = new THREE.WebGLRenderTarget(SHADOW_W, SHADOW_H, { depthTexture, depthBuffer: true });
+  }
+  return pass.rt;
+}
+function aimProjector(P: NonNullable<Layout['projector']>) {
+  const cam = pass.cam;
+  const [lx, ly, lz] = P.lens;
+  const d = Math.max(0.05, lz - P.corners[0][2]);
+  const n = 0.05;
+  const im = P.image;
+  cam.position.set(lx, ly, lz);
+  cam.quaternion.identity(); // looks down −Z, toward the screen
+  cam.updateMatrixWorld(true);
+  cam.projectionMatrix.makePerspective(((im.minX - lx) * n) / d, ((im.maxX - lx) * n) / d, ((im.maxY - ly) * n) / d, ((im.minY - ly) * n) / d, n, d + 3);
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  cam.layers.set(OCCLUDER_LAYER);
+  pass.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+}
+
+/** Renders the projector's depth pass. Mounted after the golfer and sensor so it sees this frame's pose. */
+export function ProjectorShadowPass({ layout }: { layout: Layout }) {
+  const P = layout.projector;
+  const override = useMemo(() => new THREE.MeshBasicMaterial({ colorWrite: false }), []);
+  const invalidate = useThree((s) => s.invalidate);
+  const last = useRef('');
+  useFrame(({ gl, scene }) => {
+    if (!P) return;
+    aimProjector(P);
+    const rt = shadowTarget();
+    const prev = gl.getRenderTarget();
+    const bg = scene.background;
+    const ov = scene.overrideMaterial;
+    scene.background = null;
+    scene.overrideMaterial = override;
+    gl.setRenderTarget(rt);
+    gl.clear();
+    gl.render(scene, pass.cam);
+    gl.setRenderTarget(prev);
+    scene.background = bg;
+    scene.overrideMaterial = ov;
+    // the golfer may pose after this pass in the same frame: draw once more so the shadow catches up
+    const key = `${useSwingClock.getState().t}|${P.lens.join(',')}|${layout.ball.join(',')}`;
+    if (key !== last.current) {
+      last.current = key;
+      invalidate();
+    }
+  });
+  return null;
+}
+
+const VERT = /* glsl */ `
+varying vec3 vWorld;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+
+const FRAG = /* glsl */ `
+uniform sampler2D map;
+uniform sampler2D depthMap;
+uniform mat4 projVP;
+uniform vec4 litRect;   // lit part of the screen in projector image uv: u0, v0, u1, v1
+uniform vec3 bare;      // fabric under room light only
+uniform vec3 lit;       // fabric gain under the projector
+uniform float hasProj;
+varying vec3 vWorld;
+void main() {
+  vec3 col = bare;
+  if (hasProj > 0.5) {
+    col = bare * 0.035; // the projector room is dim: fabric outside the image is dark
+    vec4 c = projVP * vec4(vWorld, 1.0);
+    if (c.w > 0.0) {
+      vec3 ndc = c.xyz / c.w;
+      if (abs(ndc.x) <= 1.0 && abs(ndc.y) <= 1.0) {
+        vec2 uv = ndc.xy * 0.5 + 0.5;
+        vec3 light = bare * 0.06; // projected black
+        if (uv.x >= litRect.x && uv.x <= litRect.z && uv.y >= litRect.y && uv.y <= litRect.w) {
+          vec2 cuv = (uv - litRect.xy) / max(litRect.zw - litRect.xy, vec2(1e-4));
+          light = max(texture2D(map, cuv).rgb * lit, bare * 0.06);
+        }
+        float d = texture2D(depthMap, uv).x;
+        float fz = ndc.z * 0.5 + 0.5;
+        float shadow = d < fz - 0.0008 ? 1.0 : 0.0;
+        col = mix(light, bare * 0.035, shadow);
+      }
+    }
+  }
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side: THREE.Side) {
+  const P = layout.projector;
+  const lit = P?.lit;
+  const tex = useContentTexture(screenUrl, lit ? lit.maxX - lit.minX : 16, lit ? lit.maxY - lit.minY : 9);
+  const mat = useMemo(() => new THREE.ShaderMaterial({
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    uniforms: {
+      map: { value: null },
+      depthMap: { value: null },
+      projVP: { value: pass.vp },
+      litRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+      bare: { value: new THREE.Color() },
+      lit: { value: new THREE.Color() },
+      hasProj: { value: 0 },
+    },
+    side,
+  }), [side]);
+  useEffect(() => () => mat.dispose(), [mat]);
+  const fabric = FABRIC[material];
+  const u = mat.uniforms;
+  u.map!.value = tex;
+  u.depthMap!.value = shadowTarget().depthTexture;
+  u.bare!.value.set(fabric.bare);
+  u.lit!.value.set(fabric.lit);
+  u.hasProj!.value = P ? 1 : 0;
+  if (P && lit) {
+    const im = P.image;
+    const w = im.maxX - im.minX;
+    const h = im.maxY - im.minY;
+    u.litRect!.value.set((lit.minX - im.minX) / w, (lit.minY - im.minY) / h, (lit.maxX - im.minX) / w, (lit.maxY - im.minY) / h);
+  } else {
+    u.litRect!.value.set(2, 2, 2, 2); // nothing lit with content
+  }
+  return mat;
+}
+
+/** Impact screen (flat or curved) lit by the projector, plus the enclosure frame. */
 export function ScreenRig({ layout, material, showEnclosure }: { layout: Layout; material: ScreenMaterialId; showEnclosure: boolean }) {
   const scr = layout.screen;
-  const tex = useScreenTexture(screenUrl, scr?.curve?.arcM ?? scr?.widthM ?? 16, scr?.heightM ?? 9);
-  const lit = !!layout.projector;
-
+  const curved = !!scr?.curve;
+  // The picture is projected onto the golfer's side only; from behind the screen is bare fabric.
+  // The golfer sees the inside of a curved screen's cylinder, i.e. its back faces.
+  const front = useProjectionMaterial(layout, material, curved ? THREE.BackSide : THREE.FrontSide);
   if (!scr) return null;
   const fabric = FABRIC[material];
-  // The image is projected onto the golfer's side only; from behind the screen is bare fabric.
-  const front = <meshBasicMaterial map={lit ? tex : null} color={lit ? fabric.lit : fabric.bare} toneMapped={false} side={THREE.FrontSide} />;
-  const back = <meshStandardMaterial color={fabric.bare} roughness={1} side={THREE.BackSide} />;
+  const back = <meshStandardMaterial color={fabric.bare} roughness={1} side={curved ? THREE.FrontSide : THREE.BackSide} />;
   const enc = layout.enclosure;
   return (
     <group>
@@ -89,9 +232,8 @@ export function ScreenRig({ layout, material, showEnclosure }: { layout: Layout;
               <meshStandardMaterial color="#101415" roughness={0.8} />
             </mesh>
           )}
-          <mesh>
+          <mesh material={front}>
             <planeGeometry args={[scr.widthM, scr.heightM]} />
-            {front}
           </mesh>
           <mesh>
             <planeGeometry args={[scr.widthM, scr.heightM]} />
@@ -105,17 +247,15 @@ export function ScreenRig({ layout, material, showEnclosure }: { layout: Layout;
 }
 
 /** Circular arc through the published chord (width at projection plane) and arc length (width at curve). */
-function CurvedScreen({ scr, curve, front, back }: { scr: NonNullable<Layout['screen']>; curve: NonNullable<NonNullable<Layout['screen']>['curve']>; front: React.ReactElement<{ side?: THREE.Side }>; back: React.ReactElement<{ side?: THREE.Side }> }) {
+function CurvedScreen({ scr, curve, front, back }: { scr: NonNullable<Layout['screen']>; curve: NonNullable<NonNullable<Layout['screen']>['curve']>; front: THREE.Material; back: React.ReactElement }) {
   const half = curve.arcM / curve.radiusM / 2;
   const r = curve.radiusM;
   // Circle centre sits in front of the screen (towards the golfer); the deepest point is the screen plane.
-  // Mirrored in X so the image reads left-to-right from inside the curve. The golfer sees the inside of the
-  // cylinder, i.e. its back faces, so the projected side and the bare side swap.
   const geo = <cylinderGeometry args={[r, r, scr.heightM, 64, 1, true, Math.PI - half, 2 * half]} />;
   return (
-    <group position={[0, scr.bottomM + scr.heightM / 2, scr.planeZ + r]} scale={[-1, 1, 1]}>
-      <mesh>{geo}{cloneElement(front, { side: THREE.BackSide })}</mesh>
-      <mesh>{geo}{cloneElement(back, { side: THREE.FrontSide })}</mesh>
+    <group position={[0, scr.bottomM + scr.heightM / 2, scr.planeZ + r]}>
+      <mesh material={front}>{geo}</mesh>
+      <mesh>{geo}{back}</mesh>
     </group>
   );
 }
@@ -243,6 +383,7 @@ export function ProjectorRig({ layout, showBeam }: { layout: Layout; showBeam: b
       </group>
       {showBeam && (
         <group>
+          <Line points={[...P.corners, P.corners[0]]} color="#FFF0B0" lineWidth={1.2} dashed dashSize={0.06} gapSize={0.04} transparent opacity={0.75} />
           <mesh geometry={beam} renderOrder={1}>
             <meshBasicMaterial color="#FFF3C4" transparent opacity={0.065} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
           </mesh>

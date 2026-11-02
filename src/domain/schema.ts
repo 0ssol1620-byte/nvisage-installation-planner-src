@@ -25,8 +25,12 @@ export type PlannerStateV1 = {
   handedness: Handedness;
   /** Ball / tee centre on the hitting surface. x: + to the right facing the screen; z: distance from front wall. */
   tee: { xM: number; zM: number };
-  /** Hitting mat: a Carl's HotShot model id, or 'custom' with the dimensions below. */
-  mat: { enabled: boolean; model: string; widthM: number; depthM: number; heightM: number };
+  /**
+   * Hitting mat: a Carl's HotShot model id, or 'custom' with the dimensions below.
+   * 3D swing plate tilt about the ball (degrees): pitch + = uphill (target side higher),
+   * roll + = ball above the feet.
+   */
+  mat: { enabled: boolean; model: string; widthM: number; depthM: number; heightM: number; pitchDeg: number; rollDeg: number };
   /** Overhead only: gap between the ceiling and the sensor's mount plane (0 = flush bracket). */
   sensor: { mountDropM: number };
   /**
@@ -38,8 +42,13 @@ export type PlannerStateV1 = {
   enclosure: { model: string; depthIn: number; material: ScreenMaterialId };
   /** Golfer swing model: tallest golfer and club. Handedness is `handedness`. */
   golfer: { heightM: number; club: ClubId };
-  /** Ceiling projector (catalog id or 'none'); throw ratio within the model's zoom range. */
-  projector: { model: string; throwRatio: number };
+  /**
+   * Ceiling projector (catalog id or 'none'); throw ratio within the model's zoom range.
+   * placement 'auto': the image is sized and aimed to fill the screen. 'manual': the lens sits at
+   * `distanceM` from the screen (projection plane), `xM` left/right of the screen centre and `lensYM`
+   * above the floor; the image size and position follow from the throw ratio and lens offset.
+   */
+  projector: { model: string; throwRatio: number; placement: 'auto' | 'manual'; distanceM: number; xM: number; lensYM: number };
   /** Design-intent zones in max-area local coordinates (metres). Not read from or written to a device. */
   zones: {
     N1: { ready: ZoneRect; tee: ZoneRect };
@@ -61,6 +70,10 @@ export const LIMITS = {
   screenHeightM: [0.5, 5],
   screenBottomM: [0, 1.5],
   golferHeightM: [1.3, 2.1],
+  projectorDistanceM: [0.3, 15],
+  projectorXM: [-7.5, 7.5],
+  projectorLensYM: [0.3, 6],
+  tiltDeg: [-15, 15],
 } as const;
 
 /** Starting setup: Carl's DIY 9 x 12 enclosure, HotShot 4 x 9 mat, BenQ AK700ST, tee 10 ft from the screen. */
@@ -73,12 +86,12 @@ export function defaultState(product: ProductId = 'N1'): PlannerStateV1 {
     product,
     handedness: 'right',
     tee: { xM: 0, zM: 3.353 },
-    mat: { enabled: true, model: 'hotshot-4x9', widthM: 2.743, depthM: 1.219, heightM: 0.044 },
+    mat: { enabled: true, model: 'hotshot-4x9', widthM: 2.743, depthM: 1.219, heightM: 0.044, pitchDeg: 0, rollDeg: 0 },
     sensor: { mountDropM: 0 },
     screen: { enabled: true, setbackM: 0.305, widthM: 3.2, heightM: 2.0, bottomM: 0.2 },
     enclosure: { model: 'DIY-9 x 12', depthIn: 59.125, material: 'premium' },
     golfer: { heightM: 1.75, club: 'driver' },
-    projector: { model: 'benq-ak700st', throwRatio: 0.83 },
+    projector: { model: 'benq-ak700st', throwRatio: 0.83, placement: 'auto', distanceM: 3.72, xM: 0, lensYM: 2.58 },
     zones: {
       N1: { ready: { cx: 0, cz: 0, w: 0.3, d: 0.36 }, tee: { cx: 0, cz: 0, w: 0.12, d: 0.12 } },
       N2: { basic: { cx: 0, cz: 0, w: 0.6, d: 0.45 }, tee: { cx: 0, cz: 0, w: 0.15, d: 0.15 } },
@@ -114,6 +127,11 @@ export function validateState(s: PlannerStateV1): FieldError[] {
     validateNumber('screen.heightM', s.screen.heightM, LIMITS.screenHeightM),
     validateNumber('screen.bottomM', s.screen.bottomM, LIMITS.screenBottomM),
     validateNumber('golfer.heightM', s.golfer.heightM, LIMITS.golferHeightM),
+    validateNumber('mat.pitchDeg', s.mat.pitchDeg, LIMITS.tiltDeg),
+    validateNumber('mat.rollDeg', s.mat.rollDeg, LIMITS.tiltDeg),
+    validateNumber('projector.distanceM', s.projector.distanceM, LIMITS.projectorDistanceM),
+    validateNumber('projector.xM', s.projector.xM, LIMITS.projectorXM),
+    validateNumber('projector.lensYM', s.projector.lensYM, LIMITS.projectorLensYM),
   ];
   const enc = ENCLOSURES.find((x) => x.id === s.enclosure.model);
   if (s.enclosure.model !== 'none' && (!enc || !enc.depthsIn.includes(s.enclosure.depthIn))) e.push({ field: 'enclosure.model', messageKey: 'invalid_number' });
@@ -163,6 +181,8 @@ export function serializeState(s: PlannerStateV1): string {
     e: [s.enclosure.model, s.enclosure.depthIn, s.enclosure.material],
     g: [s.golfer.heightM, CLUB_ORDER.indexOf(s.golfer.club)],
     j: [s.projector.model, s.projector.throwRatio],
+    jp: [s.projector.placement === 'manual' ? 1 : 0, s.projector.distanceM, s.projector.xM, s.projector.lensYM],
+    mt: [s.mat.pitchDeg, s.mat.rollDeg],
   };
   return SHARE_PREFIX + toBase64Url(JSON.stringify(payload));
 }
@@ -206,7 +226,12 @@ export function parseSharedState(token: string | null | undefined): ParseResult 
     const t = arr(p.t, 2);
     s.tee = { xM: num(t[0]), zM: num(t[1]) };
     const m = arr(p.m, 5);
-    s.mat = { enabled: m[0] === 1, widthM: num(m[1]), depthM: num(m[2]), heightM: num(m[3]), model: String(m[4]) };
+    s.mat = { ...s.mat, enabled: m[0] === 1, widthM: num(m[1]), depthM: num(m[2]), heightM: num(m[3]), model: String(m[4]) };
+    if (p.mt !== undefined) {
+      const mt = arr(p.mt, 2);
+      s.mat.pitchDeg = Math.round(Number(mt[0]) * 10) / 10;
+      s.mat.rollDeg = Math.round(Number(mt[1]) * 10) / 10;
+    }
     s.sensor = { mountDropM: num(p.d) };
     const sc = arr(p.s, 5);
     s.screen = { enabled: sc[0] === 1, setbackM: num(sc[1]), widthM: num(sc[2]), heightM: num(sc[3]), bottomM: num(sc[4]) };
@@ -223,7 +248,11 @@ export function parseSharedState(token: string | null | undefined): ParseResult 
     }
     const j = arr(p.j, 2);
     if (typeof j[1] !== 'number') throw new Error('ratio');
-    s.projector = { model: String(j[0]), throwRatio: Math.round(j[1] * 1000) / 1000 };
+    s.projector = { ...s.projector, model: String(j[0]), throwRatio: Math.round(j[1] * 1000) / 1000 };
+    if (p.jp !== undefined) {
+      const jp = arr(p.jp, 4);
+      s.projector = { ...s.projector, placement: jp[0] === 1 ? 'manual' : 'auto', distanceM: num(jp[1]), xM: num(jp[2]), lensYM: num(jp[3]) };
+    }
     if (validateState(s).length) return { ok: false, reason: 'invalid' };
     return { ok: true, state: s };
   } catch {

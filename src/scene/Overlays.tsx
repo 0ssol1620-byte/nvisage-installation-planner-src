@@ -2,6 +2,7 @@ import { Line } from '@react-three/drei';
 import type { DimensionLine, Layout, Vec3 } from '../domain/layout';
 import type { Rect2 } from '../domain/zone-geometry';
 import { SCENE } from './colors';
+import { ISSUE_COLOR } from './IssueMarkers';
 
 const LIFT = 0.006; // keep overlays above the hitting surface (no z-fighting)
 
@@ -30,7 +31,8 @@ export function RectOverlay({ rect, y, color, fillOpacity = 0.18, dashed = false
 }
 
 export function Dimension({ dim }: { dim: DimensionLine }) {
-  const color = dim.kind === 'official' ? SCENE.brand : dim.kind === 'swing' ? SCENE.warning : dim.kind === 'room' ? SCENE.info : '#8FA19C';
+  const base = dim.kind === 'official' ? SCENE.brand : dim.kind === 'swing' ? SCENE.warning : dim.kind === 'room' ? SCENE.info : '#8FA19C';
+  const color = dim.tone ? ISSUE_COLOR[dim.tone] : base;
   const dashed = dim.kind === 'swing' || dim.kind === 'info';
   const dir = [dim.to[0] - dim.from[0], dim.to[1] - dim.from[1], dim.to[2] - dim.from[2]];
   const vertical = Math.abs(dir[1]!) > Math.abs(dir[0]!) && Math.abs(dir[1]!) > Math.abs(dir[2]!);

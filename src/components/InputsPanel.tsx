@@ -10,7 +10,9 @@ import { inToM } from '../domain/units';
 import { clampInside } from '../domain/zone-geometry';
 import { useT } from '../lib/hooks';
 import { usePlanner } from '../store/plannerStore';
-import { LengthField, NumberField, Segmented, SelectField, Toggle } from './fields';
+import { LengthField, NumberField, Segmented, SelectField, SliderRow, Toggle } from './fields';
+import { useState } from 'react';
+import { PROJECTOR_MOUNT_GAP_M } from '../domain/equipment';
 import { SpecCard } from './SpecCard';
 
 /** Catalog listing names with typographic marks: "4' x 9'" → "4′ × 9′". */
@@ -128,6 +130,7 @@ export function InputsPanel() {
                 <LengthField label={t('field.matH')} valueM={s.mat.heightM} rangeM={LIMITS.matHeightM} units={u} stepM={0.005} onChange={(heightM) => a.setMat({ heightM })} />
               </div>
             )}
+            <PlateTilt />
           </>
         )}
       </section>
@@ -194,6 +197,17 @@ export function InputsPanel() {
         />
         {proj && (
           <>
+            <Segmented
+              label={t('field.projPlacement')}
+              value={s.projector.placement}
+              onChange={(placement) => {
+                // start the manual placement from where the automatic one put the projector
+                if (placement === 'manual' && eq.projector && s.projector.placement === 'auto') {
+                  a.setProjector({ placement, distanceM: Math.round(eq.projector.distanceM * 1000) / 1000, xM: 0, lensYM: Math.round(eq.projector.lens[1] * 1000) / 1000 });
+                } else a.setProjector({ placement });
+              }}
+              options={[{ value: 'auto', label: t('proj.auto') }, { value: 'manual', label: t('proj.manual') }]}
+            />
             <NumberField
               label={t('field.throwRatio')}
               value={s.projector.throwRatio}
@@ -201,12 +215,14 @@ export function InputsPanel() {
               step={0.01}
               onChange={(throwRatio) => a.setProjector({ throwRatio })}
             />
+            {s.projector.placement === 'manual' && <ManualProjector />}
             <EquipCard
               rows={[
                 { k: t('proj.range'), v: <>{`${proj.throwMin} – ${proj.throwMax}`}{proj.lensShiftV ? <span className="equip-card__sub">{t('proj.lensShift', { pct: proj.lensShiftV * 100 })}</span> : null}</> },
                 ...(eq.projector
                   ? [
                       { k: t('proj.distance'), v: <>{fmt.len(eq.projector.distanceM)}<span className="equip-card__sub">{`${fmt.len(eq.projector.distanceRangeM[0])} – ${fmt.len(eq.projector.distanceRangeM[1])}`}</span></> },
+                      { k: t('proj.image'), v: `${fmt.len(eq.projector.imageWM)} × ${fmt.len(eq.projector.imageHM)}` },
                       { k: t('proj.drop'), v: fmt.len(Math.max(0, eq.projector.dropM)) },
                     ]
                   : []),
@@ -230,6 +246,63 @@ export function InputsPanel() {
         </details>
       )}
     </div>
+  );
+}
+
+/** Manual projector placement: distance from the screen, left / right, lens height. */
+function ManualProjector() {
+  const { t } = useT();
+  const s = usePlanner((st) => st.state);
+  const setProjector = usePlanner((st) => st.setProjector);
+  const proj = projectorById(s.projector.model);
+  if (!proj) return null;
+  const u = s.displayUnits;
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const dMax = Math.max(0.5, s.room.depthM - s.screen.setbackM - inToM(proj.sizeIn.d));
+  const xMax = Math.max(0.1, s.room.widthM / 2 - inToM(proj.sizeIn.w) / 2);
+  const yMax = Math.max(0.5, s.room.heightM - PROJECTOR_MOUNT_GAP_M - inToM(proj.sizeIn.h) / 2);
+  const dR = [0.3, r2(dMax)] as const;
+  const xR = [-r2(xMax), r2(xMax)] as const;
+  const yR = [0.5, Math.floor(yMax * 1000) / 1000] as const;
+  return (
+    <div className="manual-proj">
+      <LengthField label={t('field.projDistance')} valueM={s.projector.distanceM} rangeM={dR} units={u} stepM={0.05} onChange={(distanceM) => setProjector({ distanceM })} />
+      <SliderRow label={t('field.projDistance')} valueM={s.projector.distanceM} rangeM={dR} onChange={(distanceM) => setProjector({ distanceM })} />
+      <LengthField label={t('field.projX')} valueM={s.projector.xM} rangeM={xR} units={u} stepM={0.05} onChange={(xM) => setProjector({ xM })} />
+      <SliderRow label={t('field.projX')} valueM={s.projector.xM} rangeM={xR} onChange={(xM) => setProjector({ xM })} />
+      <LengthField label={t('field.projLensY')} valueM={s.projector.lensYM} rangeM={yR} units={u} stepM={0.02} onChange={(lensYM) => setProjector({ lensYM })} />
+      <SliderRow label={t('field.projLensY')} valueM={s.projector.lensYM} rangeM={yR} onChange={(lensYM) => setProjector({ lensYM })} />
+      <p className="note note--muted">{t('proj.manualNote')}</p>
+    </div>
+  );
+}
+
+/** 3D swing plate: tilt the hitting surface (and the golfer on it) about the ball. */
+function PlateTilt() {
+  const { t } = useT();
+  const mat = usePlanner((st) => st.state.mat);
+  const setMat = usePlanner((st) => st.setMat);
+  const [open, setOpen] = useState(() => mat.pitchDeg !== 0 || mat.rollDeg !== 0);
+  return (
+    <>
+      <Toggle
+        label={t('field.plateTilt')}
+        checked={open}
+        onChange={(on) => {
+          setOpen(on);
+          if (!on) setMat({ pitchDeg: 0, rollDeg: 0 });
+        }}
+      />
+      {open && (
+        <>
+          <div className="grid-2">
+            <NumberField label={t('field.pitch')} value={mat.pitchDeg} range={LIMITS.tiltDeg} step={1} unit="°" onChange={(pitchDeg) => setMat({ pitchDeg })} />
+            <NumberField label={t('field.roll')} value={mat.rollDeg} range={LIMITS.tiltDeg} step={1} unit="°" onChange={(rollDeg) => setMat({ rollDeg })} />
+          </div>
+          <p className="note note--muted">{t('field.tiltNote')}</p>
+        </>
+      )}
+    </>
   );
 }
 

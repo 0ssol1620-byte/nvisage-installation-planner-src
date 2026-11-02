@@ -1,13 +1,17 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import type { Layout, Vec3 } from '../domain/layout';
 import type { ClubId, SwingPose } from '../domain/swing';
-import { bodyOf, CLUBS, swingPose } from '../domain/swing';
+import { bodyOf, CLUBS, frameEuler, swingPose } from '../domain/swing';
 import { useSwingClock } from '../store/swingClock';
+import { OCCLUDER_LAYER, RiggedGolfer } from './RiggedGolfer';
+import { useTeeDrag } from './teeDrag';
 
 /**
- * Procedural golfer + club (estimate model, blueprint §9.3: no licensed rig yet).
+ * Golfer + club. The body is the rigged Rocketbox figure (RiggedGolfer.tsx); this procedural body shows
+ * while it loads or if it fails. The club is always drawn here from the swing model.
+ * Procedural golfer + club (estimate model, blueprint §9.3).
  * Built in the right-handed local frame of `swing.ts`; the group is mirrored for left-handers.
  * Transforms are written imperatively every rendered frame — no React re-render per frame.
  */
@@ -84,6 +88,13 @@ export function Golfer({ layout, club, visible }: { layout: Layout; club: ClubId
   const grip = useRef<THREE.Mesh>(null);
   const clubHead = useRef<THREE.Group>(null);
   const lastKey = useRef('');
+  const [rigged, setRigged] = useState(false);
+  const onRigReady = useCallback(() => setRigged(true), []);
+  const root = useRef<THREE.Group>(null);
+  // everything here also blocks the projector light (projected shadow on the screen)
+  useEffect(() => {
+    root.current?.traverse((o) => o.layers.enable(OCCLUDER_LAYER));
+  });
 
   const mats = useMemo(() => ({
     shirt: new THREE.MeshStandardMaterial({ color: LOOK.shirt, roughness: 0.78 }),
@@ -147,8 +158,18 @@ export function Golfer({ layout, club, visible }: { layout: Layout; club: ClubId
   );
   const head3 = CLUBS[club].head;
 
+  const euler = frameEuler(layout.golfer.frame);
+  // grab the golfer to move the tee, like the mat
+  const drag = useTeeDrag(layout);
   return (
-    <group position={o} scale={[m, 1, 1]} visible={visible}>
+    <group ref={root} position={o} rotation={euler} visible={visible} {...(visible ? drag : {})}>
+    <group scale={[m, 1, 1]}>
+      <RigBoundary>
+        <Suspense fallback={null}>
+          <RiggedGolfer heightM={h} club={club} onReady={onRigReady} />
+        </Suspense>
+      </RigBoundary>
+      <group visible={!rigged}>
       {segMesh('uArmL', r(0.024), r(0.02), mats.sleeve)}
       {segMesh('uArmR', r(0.024), r(0.02), mats.sleeve)}
       {segMesh('fArmL', r(0.019), r(0.015), mats.skin)}
@@ -202,6 +223,7 @@ export function Golfer({ layout, club, visible }: { layout: Layout; club: ClubId
       <mesh ref={handR} castShadow material={mats.skin}>
         <sphereGeometry args={[r(0.028), 12, 10]} />
       </mesh>
+      </group>
       {/* club */}
       <mesh ref={shaft} castShadow material={mats.shaft}>
         <cylinderGeometry args={[0.0062, 0.0045, 1, 8, 1]} />
@@ -221,5 +243,19 @@ export function Golfer({ layout, club, visible }: { layout: Layout; club: ClubId
         )}
       </group>
     </group>
+    </group>
   );
+}
+
+class RigBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(err: unknown) {
+    console.warn('[planner] golfer figure failed to load, showing the simple figure', err);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }

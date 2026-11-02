@@ -17,8 +17,34 @@ export function App() {
   const notice = usePlanner((s) => s.shareNotice);
   const [tab, setTab] = useState<MobileTab>('view');
   const [dismissed, setDismissed] = useState(false);
+  const { undo, redo } = usePlanner();
+  const canUndo = usePlanner((s) => s.past.length > 0);
+  const canRedo = usePlanner((s) => s.future.length > 0);
+  const [appFull, setAppFull] = useState(false);
 
   useEffect(() => startUrlSync(), []);
+  useEffect(() => {
+    const on = () => setAppFull(document.fullscreenElement === document.documentElement);
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
+  // Ctrl/⌘+Z undo, Ctrl/⌘+Shift+Z or Ctrl+Y redo — not while typing in a field
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [undo, redo]);
+  const toggleAppFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.();
+  };
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
@@ -32,6 +58,13 @@ export function App() {
           <h1 className="topbar__title">{t('app.title')}</h1>
         </div>
         <div className="topbar__tools">
+          <div className="history" role="group" aria-label={t('app.undo')}>
+            <button type="button" className="btn btn--ghost btn--sm" disabled={!canUndo} onClick={undo} title={`${t('app.undo')} (Ctrl+Z)`}>↶ {t('app.undo')}</button>
+            <button type="button" className="btn btn--ghost btn--sm" disabled={!canRedo} onClick={redo} title={`${t('app.redo')} (Ctrl+Shift+Z)`}>↷ {t('app.redo')}</button>
+          </div>
+          <button type="button" className="btn btn--ghost btn--sm topbar__full" aria-pressed={appFull} onClick={toggleAppFull}>
+            {appFull ? '⤡' : '⤢'} {t(appFull ? 'app.exitFullscreen' : 'app.fullscreen')}
+          </button>
           <Segmented label={t('aria.units')} value={units} onChange={setUnits} options={[{ value: 'metric', label: t('units.metric') }, { value: 'imperial', label: t('units.imperial') }]} />
           <Segmented label={t('aria.language')} value={locale} onChange={setLocale} options={[{ value: 'en', label: 'EN' }, { value: 'ko', label: 'KO' }]} />
         </div>
@@ -49,7 +82,7 @@ export function App() {
           <InputsPanel />
         </aside>
         <section className="col col--view" aria-label={t('panel.view')}>
-          <Viewport layout={layout} />
+          <Viewport layout={layout} checks={checks} />
         </section>
         <aside className="col col--results" aria-label={t('panel.results')}>
           <ResultsPanel checks={checks} verdict={verdict} />

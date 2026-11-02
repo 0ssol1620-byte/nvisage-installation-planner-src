@@ -37,7 +37,7 @@ export function selectProjector(s: PlannerStateV1, id: string): PlannerStateV1 {
   const p = id === 'none' ? null : projectorById(id);
   if (!p) return { ...s, projector: { ...s.projector, model: 'none' } };
   const throwRatio = Math.min(p.throwMax, Math.max(p.throwMin, s.projector.throwRatio));
-  return { ...s, projector: { model: id, throwRatio } };
+  return { ...s, projector: { ...s.projector, model: id, throwRatio } };
 }
 
 export function selectMat(s: PlannerStateV1, id: string): PlannerStateV1 {

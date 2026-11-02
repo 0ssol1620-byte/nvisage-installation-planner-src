@@ -11,10 +11,12 @@ import { LabelProjector, type LabelAnchor } from './LabelProjector';
 import { SCENE } from './colors';
 import { Golfer } from './Golfer';
 import { BallFlight, SwingArc } from './SwingAndBall';
-import { ProjectorRig, ScreenRig } from './ScreenRig';
+import { ProjectorRig, ProjectorShadowPass, ScreenRig } from './ScreenRig';
 import { MatRig } from './MatRig';
 import { cameraApi } from './cameraApi';
 import { tickSwing, useSwingClock } from '../store/swingClock';
+import type { DomainCheck } from '../domain/rules';
+import { IssueMarkers } from './IssueMarkers';
 
 type Props = {
   layout: Layout;
@@ -25,9 +27,10 @@ type Props = {
   resetCounter: number;
   onModelKind: (k: 'preview' | 'envelope') => void;
   onContextLost: () => void;
+  checks: DomainCheck[];
 };
 
-export function PlannerCanvas({ layout, state, dims, anchors, labelElements, resetCounter, onModelKind, onContextLost }: Props) {
+export function PlannerCanvas({ layout, state, dims, anchors, labelElements, resetCounter, onModelKind, onContextLost, checks }: Props) {
   const L = state.view.layers;
   return (
     <Canvas
@@ -58,12 +61,28 @@ export function PlannerCanvas({ layout, state, dims, anchors, labelElements, res
       <Golfer layout={layout} club={state.golfer.club} visible={L.golfer} />
       {L.swingArc && <SwingArc layout={layout} />}
       <SensorModel layout={layout} product={state.product} onModelKind={onModelKind} />
+      <ProjectorShadowPass layout={layout} />
       <LensReference layout={layout} />
       <ZoneOverlays layout={layout} showMax={L.maxArea} showFootprint={L.footprint} showConfig={L.configZones && layout.kind === 'overhead'} />
       {dims.map((d) => <Dimension key={d.id} dim={d} />)}
+      <IssueMarkers checks={checks} />
       <LabelProjector anchors={anchors} elements={labelElements} />
+      <SnapshotBridge />
     </Canvas>
   );
+}
+
+/** Lets the DOM "Save picture" button grab a freshly rendered frame. */
+function SnapshotBridge() {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    cameraApi.snapshot = () => {
+      gl.render(scene, camera);
+      return gl.domElement.toDataURL('image/png');
+    };
+    return () => { cameraApi.snapshot = null; };
+  }, [gl, scene, camera]);
+  return null;
 }
 
 /** Drives swing playback; requests frames only while playing (frameloop stays "demand"). */

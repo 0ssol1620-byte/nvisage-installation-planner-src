@@ -10,7 +10,7 @@ describe('manufacturer spec registry', () => {
     const s = PRODUCTS.N1;
     if (!isOverhead(s)) throw new Error('N1 must be overhead');
     expect([s.maxArea.sideAIn, s.maxArea.sideBIn]).toEqual([16, 20]);
-    expect([s.mountHeightIn.min, s.mountHeightIn.max]).toEqual([110.24, 118]);
+    expect([s.mountHeightIn.min, s.mountHeightIn.max]).toEqual([110.24, 118.11]); // max 3.000 m, DL-41
     expect(s.lensToTeeIn.value).toBe(23.62);
     expect(s.maxArea.centreDatum).toBe('MANUAL');
   });

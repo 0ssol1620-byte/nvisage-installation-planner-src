@@ -1,0 +1,329 @@
+/**
+ * Realistic golfer: Microsoft Rocketbox "Male_Adult_02" (MIT licence, src/assets/golfer/LICENSE-Rocketbox.md),
+ * converted to GLB without its source metadata. The figure is driven by the same swing model as the
+ * clearance checks (swing.ts): every frame the skeleton is aimed at the model's joint positions, the arms
+ * and legs solved with two-bone IK on the figure's own bone lengths so the hands stay on the grip and the
+ * feet on the hitting surface.
+ *
+ * All maths happens in the "pose space" of the swing model (metres, right-handed golfer facing +X, target −Z);
+ * the parent group mirrors it for left-handers.
+ */
+import { useGLTF } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import type { ClubId, SwingPose } from '../domain/swing';
+import { bodyOf, swingPose } from '../domain/swing';
+import type { Vec3 } from '../domain/layout';
+import { useSwingClock } from '../store/swingClock';
+import golferUrl from '../assets/golfer/golfer.glb?url';
+import bodyColorUrl from '../assets/golfer/m003_body_color.jpg';
+import bodyNormalUrl from '../assets/golfer/m003_body_normal.jpg';
+import headColorUrl from '../assets/golfer/m003_head_color.jpg';
+import headNormalUrl from '../assets/golfer/m003_head_normal.jpg';
+import opacityUrl from '../assets/golfer/m003_opacity.png';
+
+/** Figure height in its own units (cm) — Rocketbox bind pose. */
+const FIGURE_H = 182.2;
+export const OCCLUDER_LAYER = 7;
+
+const V = () => new THREE.Vector3();
+const tv = (p: Vec3) => new THREE.Vector3(p[0], p[1], p[2]);
+
+type Side = 'L' | 'R';
+const B = (n: string) => `Bip01_${n}`;
+
+/** Orthonormal basis (aim, up⊥, aim×up) as a rotation. */
+function frame(aim: THREE.Vector3, up: THREE.Vector3): THREE.Quaternion {
+  const x = aim.clone().normalize();
+  const y = up.clone().addScaledVector(x, -up.dot(x));
+  if (y.lengthSq() < 1e-10) y.set(0, 1, 0).addScaledVector(x, -x.y);
+  y.normalize();
+  const z = V().crossVectors(x, y);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+
+/** Two-bone IK: middle joint for root→target with lengths l1, l2, bending toward `pole`. */
+function ik(root: THREE.Vector3, target: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3): THREE.Vector3 {
+  const d = V().subVectors(target, root);
+  const dist = Math.min(d.length(), l1 + l2 - 1e-5);
+  const dir = d.normalize();
+  const a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+  const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  const p = pole.clone().addScaledVector(dir, -pole.dot(dir));
+  if (p.lengthSq() < 1e-10) p.set(0, 0, 1);
+  p.normalize();
+  return root.clone().addScaledVector(dir, a).addScaledVector(p, h);
+}
+
+function useFigureMaterials() {
+  return useMemo(() => {
+    const load = (url: string, color: boolean) => {
+      const t = new THREE.TextureLoader().load(url);
+      if (color) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      return t;
+    };
+    return {
+      m003_body: new THREE.MeshStandardMaterial({ map: load(bodyColorUrl, true), normalMap: load(bodyNormalUrl, false), roughness: 0.82, metalness: 0 }),
+      m003_head: new THREE.MeshStandardMaterial({ map: load(headColorUrl, true), normalMap: load(headNormalUrl, false), roughness: 0.62, metalness: 0 }),
+      m003_opacity: new THREE.MeshStandardMaterial({ map: load(opacityUrl, true), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.75, metalness: 0 }),
+    } as Record<string, THREE.MeshStandardMaterial>;
+  }, []);
+}
+
+type Rest = {
+  /** pose-space bind data per bone */
+  pos: Map<string, THREE.Vector3>;
+  quat: Map<string, THREE.Quaternion>;
+  /** local transforms the pose starts from every frame (bind + grip + leg/arm scale) */
+  local: Map<THREE.Bone, { q: THREE.Quaternion; p: THREE.Vector3; s: THREE.Vector3 }>;
+  len: Record<string, number>;
+  ankleH: number;
+};
+
+export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club: ClubId; onReady?: () => void }) {
+  const gltf = useGLTF(golferUrl);
+  const mats = useFigureMaterials();
+  const space = useRef<THREE.Group>(null);
+  const lastKey = useRef('');
+
+  const { root, bones } = useMemo(() => {
+    const r = cloneSkinned(gltf.scene) as THREE.Object3D;
+    const map = new Map<string, THREE.Bone>();
+    r.traverse((o) => {
+      if ((o as THREE.Bone).isBone) map.set(o.name, o as THREE.Bone);
+      const m = o as THREE.SkinnedMesh;
+      if (m.isMesh) {
+        const list = Array.isArray(m.material) ? m.material : [m.material];
+        const next = list.map((x) => mats[x.name] ?? mats.m003_body!);
+        m.material = Array.isArray(m.material) ? next : next[0]!;
+        m.castShadow = true;
+        m.receiveShadow = false;
+        m.frustumCulled = false;
+        m.layers.enable(OCCLUDER_LAYER);
+      }
+    });
+    return { root: r, bones: map };
+  }, [gltf.scene, mats]);
+
+  const s = heightM / FIGURE_H; // cm → metres at the golfer's height
+  const rest = useRef<Rest | null>(null);
+  const restKey = useRef('');
+
+  // pose-space helpers (space = this component's group; the mirror lives above it)
+  const inv = useMemo(() => new THREE.Matrix4(), []);
+  const m4 = useMemo(() => new THREE.Matrix4(), []);
+  const spacePos = (b: THREE.Object3D) => {
+    m4.multiplyMatrices(inv, b.matrixWorld);
+    return V().setFromMatrixPosition(m4);
+  };
+  const spaceQuat = (b: THREE.Object3D) => {
+    m4.multiplyMatrices(inv, b.matrixWorld);
+    const p = V(), q = new THREE.Quaternion(), sc = V();
+    m4.decompose(p, q, sc);
+    return q;
+  };
+  const refresh = () => {
+    space.current!.updateMatrixWorld(true);
+    inv.copy(space.current!.matrixWorld).invert();
+  };
+  /** Rotate bone b so the frame (a0, u0) it had at rest becomes (a1, u1). */
+  const aimBone = (name: string, a0: THREE.Vector3, u0: THREE.Vector3, a1: THREE.Vector3, u1: THREE.Vector3) => {
+    const b = bones.get(B(name));
+    const r = rest.current!;
+    if (!b || !b.parent) return;
+    const R = frame(a1, u1).multiply(frame(a0, u0).invert());
+    const target = R.multiply(r.quat.get(name)!.clone());
+    const parentQ = spaceQuat(b.parent);
+    b.quaternion.copy(parentQ.invert().multiply(target));
+    b.updateMatrixWorld(true);
+  };
+
+  const setupRest = (pose: SwingPose) => {
+    // reset to bind, apply grip + proportions, then record pose-space rest frames
+    const local: Rest['local'] = new Map();
+    bones.forEach((b) => local.set(b, { q: b.userData.bindQ ?? b.quaternion.clone(), p: b.userData.bindP ?? b.position.clone(), s: b.userData.bindS ?? b.scale.clone() }));
+    bones.forEach((b) => {
+      b.userData.bindQ ??= b.quaternion.clone();
+      b.userData.bindP ??= b.position.clone();
+      b.userData.bindS ??= b.scale.clone();
+      b.quaternion.copy(b.userData.bindQ);
+      b.position.copy(b.userData.bindP);
+      b.scale.copy(b.userData.bindS);
+    });
+    refresh();
+    const P = (n: string) => spacePos(bones.get(B(n))!);
+    const BB = bodyOf(heightM);
+
+    // legs: the figure's legs are shorter than the anthropometric model's; scale them (uniformly, from the hip)
+    // so the feet reach the surface with the knees flexed as in the swing model
+    const legLen = P('L_Thigh').distanceTo(P('L_Calf')) + P('L_Calf').distanceTo(P('L_Foot'));
+    const ankleH0 = P('L_Foot').y - Math.min(P('L_Toe0').y, P('L_Foot').y - 0.05 * heightM);
+    const hipY = (pose.leadHip[1] + pose.trailHip[1]) / 2;
+    let k = 1;
+    for (let i = 0; i < 3; i++) {
+      const need = Math.hypot(hipY - (BB.ankleY * 0 + ankleH0 * k), pose.leadHip[0] - pose.leadAnkle[0], pose.leadHip[2] - pose.leadAnkle[2]) / 0.985;
+      k = Math.min(1.14, Math.max(1, need / legLen));
+    }
+    for (const sd of ['L', 'R'] as Side[]) bones.get(B(`${sd}_Thigh`))!.scale.multiplyScalar(k);
+    // arms: reach from the shoulder to the grip at address
+    const armLen = P('L_UpperArm').distanceTo(P('L_Forearm')) + P('L_Forearm').distanceTo(P('L_Hand'));
+    const reach = tv(pose.leadShoulder).distanceTo(tv(pose.leadHand));
+    const ka = Math.min(1.1, Math.max(1, (reach * 0.97) / armLen));
+    for (const sd of ['L', 'R'] as Side[]) bones.get(B(`${sd}_UpperArm`))!.scale.multiplyScalar(ka);
+    refresh();
+
+    // grip: curl the fingers toward the palm (fixed per joint)
+    for (const sd of ['L', 'R'] as Side[]) {
+      const hand = P(`${sd}_Hand`);
+      const f = P(`${sd}_Finger2`).sub(hand).normalize();
+      const toBody = V().set(-hand.x, 0, -hand.z * 0).addScaledVector(f, 0);
+      const n = toBody.addScaledVector(f, -toBody.dot(f)).normalize();
+      const axis = V().crossVectors(f, n).normalize();
+      const curl = (name: string, deg: number) => {
+        const b = bones.get(B(name));
+        if (!b || !b.parent) return;
+        const kp = axis.clone().applyQuaternion(spaceQuat(b.parent).invert());
+        b.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(kp, (deg * Math.PI) / 180));
+        b.updateMatrixWorld(true);
+      };
+      for (const fi of [1, 2, 3, 4]) {
+        curl(`${sd}_Finger${fi}`, 58);
+        curl(`${sd}_Finger${fi}1`, 78);
+        curl(`${sd}_Finger${fi}2`, 52);
+      }
+      curl(`${sd}_Finger0`, 18);
+      curl(`${sd}_Finger01`, 25);
+    }
+    refresh();
+
+    const pos = new Map<string, THREE.Vector3>();
+    const quat = new Map<string, THREE.Quaternion>();
+    bones.forEach((b, name) => {
+      const short = name.replace(/^Bip01_/, '');
+      pos.set(short, spacePos(b));
+      quat.set(short, spaceQuat(b));
+    });
+    bones.forEach((b) => local.set(b, { q: b.quaternion.clone(), p: b.position.clone(), s: b.scale.clone() }));
+    const d = (a: string, b2: string) => pos.get(a)!.distanceTo(pos.get(b2)!);
+    rest.current = {
+      pos, quat, local,
+      len: {
+        L_up: d('L_UpperArm', 'L_Forearm'), L_lo: d('L_Forearm', 'L_Hand'), R_up: d('R_UpperArm', 'R_Forearm'), R_lo: d('R_Forearm', 'R_Hand'),
+        L_th: d('L_Thigh', 'L_Calf'), L_sh: d('L_Calf', 'L_Foot'), R_th: d('R_Thigh', 'R_Calf'), R_sh: d('R_Calf', 'R_Foot'),
+        L_hand: d('L_Hand', 'L_Finger2'), R_hand: d('R_Hand', 'R_Finger2'),
+      },
+      ankleH: pos.get('L_Foot')!.y - Math.min(pos.get('L_Toe0')!.y, pos.get('L_Foot')!.y) + Math.max(0, pos.get('L_Toe0')!.y),
+    };
+  };
+
+  const apply = (p: SwingPose) => {
+    const r = rest.current!;
+    r.local.forEach((v, b) => {
+      b.quaternion.copy(v.q);
+      b.position.copy(v.p);
+      b.scale.copy(v.s);
+    });
+    refresh();
+    const R = (n: string) => r.pos.get(n)!;
+    const sub = (a: THREE.Vector3, b: THREE.Vector3) => V().subVectors(a, b);
+    const restShoulders = sub(R('L_UpperArm'), R('R_UpperArm'));
+    const restHips = sub(R('L_Thigh'), R('R_Thigh'));
+    const lead = { sh: tv(p.leadShoulder), el: tv(p.leadElbow), hand: tv(p.leadHand), hip: tv(p.leadHip), knee: tv(p.leadKnee), ankle: tv(p.leadAnkle), toe: tv(p.leadToe) };
+    const trail = { sh: tv(p.trailShoulder), el: tv(p.trailElbow), hand: tv(p.trailHand), hip: tv(p.trailHip), knee: tv(p.trailKnee), ankle: tv(p.trailAnkle), toe: tv(p.trailToe) };
+    const shoulders = sub(lead.sh, trail.sh);
+    const hips = sub(lead.hip, trail.hip);
+    const pelvis = tv(p.pelvis);
+    const shoulderMid = lead.sh.clone().add(trail.sh).multiplyScalar(0.5);
+
+    // root: pelvis bone at the swing model's hip centre
+    const pb = bones.get(B('Pelvis'))!;
+    const parentInv = V().copy(pelvis);
+    m4.multiplyMatrices(inv, pb.parent!.matrixWorld).invert();
+    pb.position.copy(parentInv.applyMatrix4(m4));
+    pb.updateMatrixWorld(true);
+    const spineUp = sub(shoulderMid, pelvis);
+    aimBone('Pelvis', sub(R('Spine'), R('Pelvis')), restHips, tv(p.spineAxis), hips);
+    // spine: the shoulder line takes over from the hip line as the chain goes up
+    const blend = (k: number) => hips.clone().normalize().lerp(shoulders.clone().normalize(), k);
+    aimBone('Spine', sub(R('Spine1'), R('Spine')), restShoulders, spineUp, blend(0.35));
+    aimBone('Spine1', sub(R('Spine2'), R('Spine1')), restShoulders, spineUp, blend(0.7));
+    aimBone('Spine2', sub(R('Neck'), R('Spine2')), restShoulders, spineUp, blend(1));
+    const headDir = sub(tv(p.head), tv(p.neck));
+    aimBone('Neck', sub(R('Head'), R('Neck')), restShoulders, headDir, shoulders);
+    aimBone('Head', V().set(0, 1, 0), restShoulders, headDir, shoulders);
+
+    const shaft = tv(p.shaftDir).normalize();
+    for (const [sd, j] of [['L', lead], ['R', trail]] as [Side, typeof lead][]) {
+      const up = `${sd}_UpperArm`, lo = `${sd}_Forearm`, hd = `${sd}_Hand`;
+      const S = spacePos(bones.get(B(up))!);
+      // the grip sits in the palm: the wrist is a hand-length back from the shaft, toward the elbow
+      const toElbow = sub(j.el, j.hand);
+      toElbow.addScaledVector(shaft, -toElbow.dot(shaft)).normalize();
+      const W = j.hand.clone().addScaledVector(toElbow, r.len[`${sd}_hand`]! * 0.62).addScaledVector(shaft, -0.012);
+      const E = ik(S, W, r.len[`${sd}_up`]!, r.len[`${sd}_lo`]!, sub(j.el, S));
+      const pitRest = R(up).clone().add(R(hd)).multiplyScalar(0.5).sub(R(lo));
+      const pit = S.clone().add(W).multiplyScalar(0.5).sub(E);
+      if (pit.lengthSq() < 1e-8) pit.copy(sub(S, j.el));
+      aimBone(up, sub(R(lo), R(up)), pitRest, sub(E, S), pit);
+      aimBone(lo, sub(R(hd), R(lo)), pitRest, sub(W, E), pit);
+      // hand: knuckles over the shaft, thumb down the shaft
+      aimBone(hd, sub(R(`${sd}_Finger2`), R(hd)), sub(R(`${sd}_Finger0`), R(hd)), sub(j.hand, W), shaft);
+    }
+
+    for (const [sd, j] of [['L', lead], ['R', trail]] as [Side, typeof lead][]) {
+      const th = `${sd}_Thigh`, ca = `${sd}_Calf`, ft = `${sd}_Foot`;
+      const H = spacePos(bones.get(B(th))!);
+      const A = j.ankle.clone();
+      A.y = j.ankle.y - bodyOf(heightM).ankleY + r.ankleH;
+      const K = ik(H, A, r.len[`${sd}_th`]!, r.len[`${sd}_sh`]!, sub(j.knee, H));
+      const pitRest = R(th).clone().add(R(ft)).multiplyScalar(0.5).sub(R(ca));
+      const pit = H.clone().add(A).multiplyScalar(0.5).sub(K);
+      if (pit.lengthSq() < 1e-8) pit.copy(sub(H, j.knee));
+      aimBone(th, sub(R(ca), R(th)), pitRest, sub(K, H), pit);
+      aimBone(ca, sub(R(ft), R(ca)), pitRest, sub(A, K), pit);
+      const toeRest = sub(R(`${sd}_Toe0`), R(ft));
+      const toe = sub(j.toe, j.ankle).setY(toeRest.y * (toe0Scale(toeRest, sub(j.toe, j.ankle))));
+      aimBone(ft, toeRest, V().set(0, 1, 0), toe, V().set(0, 1, 0));
+    }
+  };
+
+  useLayoutEffect(() => {
+    lastKey.current = '';
+    rest.current = null;
+    onReady?.();
+  }, [root, onReady]);
+
+  useFrame(() => {
+    if (!space.current) return;
+    const t = useSwingClock.getState().t;
+    const key = `${t.toFixed(4)}|${heightM}|${club}`;
+    if (key === lastKey.current) return;
+    lastKey.current = key;
+    const rk = `${heightM}|${club}`;
+    if (!rest.current || restKey.current !== rk) {
+      setupRest(swingPose(heightM, club, 0));
+      restKey.current = rk;
+    }
+    apply(swingPose(heightM, club, t));
+  });
+
+  return (
+    <group ref={space}>
+      <group scale={s}>
+        <primitive object={root} />
+      </group>
+    </group>
+  );
+}
+
+/** Keeps the foot's rest pitch: scales the target's vertical part so heel-to-toe drops like the bind pose. */
+function toe0Scale(rest: THREE.Vector3, target: THREE.Vector3): number {
+  const restFlat = Math.hypot(rest.x, rest.z) || 1;
+  const tFlat = Math.hypot(target.x, target.z) || 1;
+  return tFlat / restFlat;
+}
+
+useGLTF.preload(golferUrl);

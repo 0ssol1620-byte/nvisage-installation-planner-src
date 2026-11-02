@@ -65,6 +65,9 @@ export type DomainCheck = {
   sources?: Citation[];
   confidence: 'documented' | 'manual_drawing' | 'catalog' | 'geometric' | 'swing_model' | 'unknown';
   datumNote?: string;
+  /** where the problem is, for the 3D view: a point (contact / nearest point) and the objects involved */
+  at?: Vec3;
+  boxes?: Aabb[];
 };
 
 export type Verdict = {
@@ -126,7 +129,7 @@ function commonChecks(state: PlannerStateV1, layout: Layout): DomainCheck[] {
   const ballInside = bx > room.minX && bx < room.maxX && bz > room.minZ && bz < room.maxZ;
   out.push({
     id: 'tee-in-room', category: 'room', status: ballInside ? 'PASS' : 'FAIL',
-    messageKey: ballInside ? 'check.teeInRoom.pass' : 'check.teeInRoom.fail', confidence: 'geometric',
+    messageKey: ballInside ? 'check.teeInRoom.pass' : 'check.teeInRoom.fail', confidence: 'geometric', at: layout.ball,
   });
   if (layout.matRect) {
     const mat = layout.matRect;
@@ -136,6 +139,7 @@ function commonChecks(state: PlannerStateV1, layout: Layout): DomainCheck[] {
       id: 'mat-in-room', category: 'room', status: ok ? 'PASS' : 'FAIL',
       messageKey: ok ? 'check.matInRoom.pass' : 'check.matInRoom.fail',
       params: { by: Math.max(o.left, o.right, o.front, o.back) }, confidence: 'geometric',
+      boxes: layout.mat ? [boxOf(layout.mat.center, layout.mat.size)] : undefined,
     });
   }
   const sc = layout.screen;
@@ -147,7 +151,7 @@ function commonChecks(state: PlannerStateV1, layout: Layout): DomainCheck[] {
   out.push({
     id: 'tee-vs-screen', category: 'screen', status: teeAhead ? 'PASS' : 'FAIL',
     messageKey: teeAhead ? 'check.teeVsScreen.pass' : 'check.teeVsScreen.fail',
-    params: { dist: state.tee.zM - sc.planeZ }, value: state.tee.zM - sc.planeZ, confidence: 'geometric',
+    params: { dist: state.tee.zM - sc.planeZ }, value: state.tee.zM - sc.planeZ, confidence: 'geometric', at: layout.ball,
   });
   const enc = layout.enclosure;
   if (!enc) {
@@ -156,10 +160,12 @@ function commonChecks(state: PlannerStateV1, layout: Layout): DomainCheck[] {
     out.push({
       id: 'screen-fit', category: 'screen', status: fitsW && fitsH ? 'PASS' : 'FAIL',
       messageKey: fitsW && fitsH ? 'check.screenFit.pass' : 'check.screenFit.fail', confidence: 'geometric',
+      boxes: [boxOf(sc.center, [sc.widthM, sc.heightM, 0.03])],
     });
     return out;
   }
-  out.push(...enclosureChecks(state, enc));
+  const encBox: Aabb = { min: [enc.minX, 0, enc.backZ], max: [enc.maxX, enc.topY, enc.maxZ] };
+  out.push(...enclosureChecks(state, enc).map((c) => (c.status === 'PASS' ? c : { ...c, boxes: [encBox] })));
   return out;
 }
 
@@ -230,7 +236,7 @@ function overheadChecks(state: PlannerStateV1, spec: OverheadSpec, L: OverheadLa
       maxCeiling: Math.floor((range[1] + surfaceY) * 1000) / 1000,
     },
     value: h, requiredRange: range, sources: [...spec.mountHeightIn.cites, ...spec.mountHeightDatum.cites],
-    confidence: 'manual_drawing', datumNote: spec.mountHeightDatum.note,
+    confidence: 'manual_drawing', datumNote: spec.mountHeightDatum.note, boxes: [sensorBox(L)],
   });
 
   const room = L.room.bounds;
@@ -243,7 +249,7 @@ function overheadChecks(state: PlannerStateV1, spec: OverheadSpec, L: OverheadLa
     id: 'sensor-in-room', category: 'sensor', status: bodyInside ? 'PASS' : 'FAIL',
     messageKey: bodyInside ? 'check.sensorInRoom.pass' : o.front > 0 ? 'check.sensorInRoom.failFront' : 'check.sensorInRoom.failSide',
     params: { by: Math.max(o.left, o.right, o.front, o.back), offset: L.lensToTeeM },
-    sources: spec.lensToTeeIn.cites, confidence: 'manual_drawing', datumNote: spec.lensToTeeDatum.note,
+    sources: spec.lensToTeeIn.cites, confidence: 'manual_drawing', datumNote: spec.lensToTeeDatum.note, boxes: [sensorBox(L)],
   });
 
   if (L.screen) {
@@ -251,7 +257,7 @@ function overheadChecks(state: PlannerStateV1, spec: OverheadSpec, L: OverheadLa
     out.push({
       id: 'sensor-vs-screen', category: 'sensor', status: lensAhead ? 'PASS' : 'CAUTION',
       messageKey: lensAhead ? 'check.sensorVsScreen.pass' : 'check.sensorVsScreen.caution',
-      params: { by: L.screen.planeZ - L.lensFloorPoint[2] }, confidence: 'geometric',
+      params: { by: L.screen.planeZ - L.lensFloorPoint[2] }, confidence: 'geometric', boxes: [sensorBox(L)],
     });
   }
 
@@ -275,7 +281,7 @@ function overheadChecks(state: PlannerStateV1, spec: OverheadSpec, L: OverheadLa
     const key = above ? 'failAbove' : crossesTop || crossesFront ? 'failFrame' : inside ? 'passInside' : 'pass';
     out.push({
       id: 'sensor-vs-enclosure', category: 'sensor', status: key.startsWith('fail') ? 'FAIL' : 'PASS',
-      messageKey: `check.sensorVsEnclosure.${key}`, params: { by: top - frameBottom }, confidence: 'geometric',
+      messageKey: `check.sensorVsEnclosure.${key}`, params: { by: top - frameBottom }, confidence: 'geometric', boxes: [sensorBox(L)],
     });
   }
 
@@ -315,6 +321,7 @@ function areaOnSurfaceCheck(L: Layout, area: Rect2, id: string, params: Record<s
     id, category: 'hitting_area', status: ok ? 'PASS' : 'CAUTION',
     messageKey: ok ? 'check.area.pass' : 'check.area.caution',
     params: { ...params, by: Math.max(o.left, o.right, o.front, o.back) }, sources, confidence: 'manual_drawing',
+    boxes: [{ min: [area.minX, L.hittingSurfaceY, area.minZ], max: [area.maxX, L.hittingSurfaceY + 0.01, area.maxZ] }],
   };
 }
 
@@ -335,6 +342,7 @@ function portableChecks(state: PlannerStateV1, spec: PortableSpec, L: PortableLa
     params: { w: spec.installationSpaceIn.w, d: spec.installationSpaceIn.d, by: Math.max(o.left, o.right, o.front, o.back) },
     sources: [...spec.installationSpaceIn.cites, ...spec.dataCollectionDatum.cites], confidence: 'manual_drawing',
     datumNote: spec.dataCollectionDatum.note,
+    boxes: [{ min: [L.installationFootprint.minX, 0, L.installationFootprint.minZ], max: [L.installationFootprint.maxX, 0.01, L.installationFootprint.maxZ] }],
   });
   if (L.screen && L.installationFootprint.minZ < L.screen.planeZ) {
     out.push({
@@ -378,14 +386,21 @@ function swingChecks(state: PlannerStateV1, spec: ProductSpec, L: Layout): Domai
   const cs = band(ceiling);
   out.push({
     id: 'swing-ceiling', category: 'swing', status: cs, messageKey: `check.swingCeiling.${cs.toLowerCase()}`,
-    params: { ...common, margin: ceiling, top: g.topY }, value: ceiling, confidence: 'swing_model',
+    params: { ...common, margin: ceiling, top: g.topY }, value: ceiling, confidence: 'swing_model', at: [g.topAt[0], g.topY, g.topAt[2]],
   });
+  if (state.mat.enabled && (state.mat.pitchDeg || state.mat.rollDeg)) {
+    out.push({
+      id: 'surface-tilt', category: 'hitting_area', status: 'NOT_VERIFIED', messageKey: 'check.surfaceTilt.notVerified',
+      params: { pitch: state.mat.pitchDeg, roll: state.mat.rollDeg, product: spec.displayName }, confidence: 'unknown', at: L.ball,
+    });
+  }
 
   const sensor = clubClearanceToBox(g.samples, sensorBox(L));
   const ss = band(sensor.distance);
   out.push({
     id: 'swing-sensor', category: 'swing', status: ss, messageKey: `check.swingSensor.${ss.toLowerCase()}`,
     params: { ...common, margin: sensor.distance, product: spec.displayName }, value: sensor.distance, confidence: 'swing_model',
+    at: sensor.at, boxes: [sensorBox(L)],
   });
 
   const r = L.room.bounds;
@@ -395,6 +410,7 @@ function swingChecks(state: PlannerStateV1, spec: ProductSpec, L: Layout): Domai
   const enc = L.enclosure;
   let side = r.maxZ - e.maxZ;
   let netLimited = false;
+  let sideAt: Vec3 | null = null;
   for (const smp of g.samples) {
     for (const p of [smp.head, smp.gripEnd]) {
       const inEnc = !!enc && p[2] - smp.headR < enc.maxZ;
@@ -404,20 +420,28 @@ function swingChecks(state: PlannerStateV1, spec: ProductSpec, L: Layout): Domai
       if (m < side) {
         side = m;
         netLimited = inEnc;
+        sideAt = p;
       }
     }
+  }
+  if (!sideAt) {
+    // the back wall is the closest: the rearmost club point
+    sideAt = g.samples[0]!.head;
+    for (const smp of g.samples) if (smp.head[2] > sideAt[2]) sideAt = smp.head;
   }
   const inEnc = netLimited;
   const ws = band(side);
   out.push({
     id: 'swing-walls', category: 'swing', status: ws, messageKey: `check.swingWalls.${ws.toLowerCase()}`,
-    params: { ...common, margin: side, wall: inEnc ? 'net' : 'wall' }, value: side, confidence: 'swing_model',
+    params: { ...common, margin: side, wall: inEnc ? 'net' : 'wall' }, value: side, confidence: 'swing_model', at: sideAt,
   });
   const scr = e.minZ - front;
   const sc = band(scr);
+  let scrAt: Vec3 = g.samples[0]!.head;
+  for (const smp of g.samples) if (smp.head[2] < scrAt[2]) scrAt = smp.head;
   out.push({
     id: 'swing-screen', category: 'swing', status: sc, messageKey: `check.swingScreen.${sc.toLowerCase()}`,
-    params: { ...common, margin: scr }, value: scr, confidence: 'swing_model',
+    params: { ...common, margin: scr }, value: scr, confidence: 'swing_model', at: scrAt,
   });
   return out;
 }
@@ -460,14 +484,16 @@ function rayHitsSphere(o: Vec3, p: Vec3, c: Vec3, r: number): boolean {
 /** Fraction of a 9 × 7 grid of screen points whose light ray is blocked. */
 function shadowFraction(L: Layout, blocked: (o: Vec3, p: Vec3) => boolean): number {
   const P = L.projector!;
-  const [bl, br, , tl] = P.corners;
+  const lit = P.lit;
+  if (!lit) return 0;
+  const z = P.corners[0][2];
   let hit = 0;
   let n = 0;
   for (let i = 0; i < 9; i++) {
     for (let j = 0; j < 7; j++) {
       const u = i / 8;
       const v = j / 6;
-      const p: Vec3 = [bl[0] + (br[0] - bl[0]) * u, bl[1] + (tl[1] - bl[1]) * v, bl[2]];
+      const p: Vec3 = [lit.minX + (lit.maxX - lit.minX) * u, lit.minY + (lit.maxY - lit.minY) * v, z];
       n++;
       if (blocked(P.lens, p)) hit++;
     }
@@ -515,7 +541,30 @@ function projectorChecks(state: PlannerStateV1, L: Layout): DomainCheck[] {
       name: P.model.name, dist: P.throwDistanceM, ratio: P.throwRatio, min: P.distanceRangeM[0], max: P.distanceRangeM[1],
       by: depthOk ? PROJECTOR_MOUNT_GAP_M - P.dropM : body.max[2] - state.room.depthM, lensY: P.lens[1], drop: Math.max(0, P.dropM),
     },
-    sources: cite ? [cite] : undefined, confidence: 'catalog',
+    sources: cite ? [cite] : undefined, confidence: 'catalog', boxes: [body],
+  });
+
+  // projected image vs. the screen: how much of the screen is lit and how much light misses it
+  const sc = L.screen!;
+  const im = P.image;
+  const imageArea = (im.maxX - im.minX) * (im.maxY - im.minY);
+  const screenArea = sc.widthM * sc.heightM;
+  const lit = P.lit;
+  const litArea = lit ? (lit.maxX - lit.minX) * (lit.maxY - lit.minY) : 0;
+  const cover = litArea / screenArea;
+  const spill = 1 - litArea / imageArea;
+  const fills = cover >= 0.98;
+  // auto placement zooms the 16:9 panel to cover the screen; the part outside a narrower screen is masked black by the software
+  const is: DomainStatus = !lit ? 'FAIL' : fills && (P.placement === 'auto' || spill <= 0.25) ? 'PASS' : 'CAUTION';
+  const sides = !lit ? '' : [
+    im.minX > -sc.widthM / 2 + 0.01 ? 'left' : '', im.maxX < sc.widthM / 2 - 0.01 ? 'right' : '',
+    im.maxY < sc.bottomM + sc.heightM - 0.01 ? 'top' : '', im.minY > sc.bottomM + 0.01 ? 'bottom' : '',
+  ].filter(Boolean).join(',');
+  out.push({
+    id: 'projector-image', category: 'projector', status: is,
+    messageKey: !lit ? 'check.projectorImage.fail' : !fills ? 'check.projectorImage.small' : is === 'CAUTION' ? 'check.projectorImage.spill' : 'check.projectorImage.pass',
+    params: { w: im.maxX - im.minX, h: im.maxY - im.minY, cover: Math.round(cover * 100), spill: Math.round(spill * 100), sides },
+    value: cover, confidence: 'geometric', at: [(im.minX + im.maxX) / 2, (im.minY + im.maxY) / 2, P.corners[0][2]],
   });
 
   const parts = projectorBoxes(L);
@@ -523,7 +572,7 @@ function projectorChecks(state: PlannerStateV1, L: Layout): DomainCheck[] {
   const cs = band(club.distance);
   out.push({
     id: 'projector-club', category: 'projector', status: cs, messageKey: `check.projectorClub.${cs.toLowerCase()}`,
-    params: { margin: club.distance }, value: club.distance, confidence: 'swing_model',
+    params: { margin: club.distance }, value: club.distance, confidence: 'swing_model', at: club.at, boxes: parts,
   });
 
   if (L.kind === 'overhead') {
@@ -534,11 +583,13 @@ function projectorChecks(state: PlannerStateV1, L: Layout): DomainCheck[] {
     out.push({
       id: 'projector-sensor', category: 'projector', status: touch ? 'FAIL' : 'PASS',
       messageKey: touch ? 'check.projectorSensor.fail' : 'check.projectorSensor.pass', params: { margin: gap }, value: gap, confidence: 'geometric',
+      boxes: [sb, ...parts],
     });
     const f = shadowFraction(L, (o, p) => rayHitsBox(o, p, sb));
     out.push({
       id: 'beam-sensor', category: 'projector', status: f > 0 ? 'CAUTION' : 'PASS',
       messageKey: f > 0 ? 'check.beamSensor.caution' : 'check.beamSensor.pass', params: { pct: Math.round(f * 100) }, confidence: 'geometric',
+      boxes: [sb],
     });
   }
 
@@ -548,6 +599,7 @@ function projectorChecks(state: PlannerStateV1, L: Layout): DomainCheck[] {
   out.push({
     id: 'beam-golfer', category: 'projector', status: gf > 0 ? 'CAUTION' : 'PASS',
     messageKey: gf > 0 ? 'check.beamGolfer.caution' : 'check.beamGolfer.pass', params: { pct: Math.round(gf * 100) }, confidence: 'swing_model',
+    at: heads[1],
   });
 
   const enc = L.enclosure;
@@ -561,6 +613,7 @@ function projectorChecks(state: PlannerStateV1, L: Layout): DomainCheck[] {
     out.push({
       id: 'beam-enclosure', category: 'projector', status: clear ? 'PASS' : 'CAUTION',
       messageKey: clear ? 'check.beamEnclosure.pass' : 'check.beamEnclosure.caution', params: { by: yAtBar - barBottom }, confidence: 'geometric',
+      at: [0, barBottom, enc.maxZ],
     });
   }
   return out;

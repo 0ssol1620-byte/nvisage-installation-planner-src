@@ -1,9 +1,8 @@
-import type { ThreeEvent } from '@react-three/fiber';
-import { useThree } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import * as THREE from 'three';
 import type { Layout } from '../domain/layout';
-import { usePlanner } from '../store/plannerStore';
+import { frameEuler } from '../domain/swing';
+import { useDragFeedback, useTeeDrag } from './teeDrag';
 import logoUrl from '../assets/nvisage-logo-white-green.png';
 
 /** Procedural turf (no external texture): fine noise + mowing stripes. */
@@ -27,17 +26,14 @@ function makeTurf(base: string, light: string, seed: number): THREE.CanvasTextur
   return t;
 }
 
-const SNAP = 0.01;
 const LOGO_ASPECT = 0.42 / 0.124;
 
 /**
  * Hitting mat / swing platform. Draggable in 3D and Top views: moves the tee (and everything
- * that follows it — sensor, zones, golfer) on the hitting-surface plane, clamped to the room.
+ * that follows it — sensor, zones, golfer) on the hitting-surface plane, clamped to the room; moves that
+ * would break a requirement are refused (teeDrag.ts). A 3D swing plate tilts about the ball.
  */
 export function MatRig({ layout, show }: { layout: Layout; show: boolean }) {
-  const setTee = usePlanner((s) => s.setTee);
-  const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null;
-  const gl = useThree((s) => s.gl);
   const turf = useMemo(() => makeTurf('#2E6B37', '#5FA765', 7), []);
   const strip = useMemo(() => makeTurf('#3C8A47', '#86C48A', 11), []);
   const logo = useMemo(() => {
@@ -45,49 +41,12 @@ export function MatRig({ layout, show }: { layout: Layout; show: boolean }) {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }, []);
-  const drag = useRef<{ dx: number; dz: number } | null>(null);
-  const plane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), []);
-  const hit = useMemo(() => new THREE.Vector3(), []);
+  const handlers = useTeeDrag(layout);
+  const blocked = useDragFeedback((s) => s.blockedId !== null && s.dragging);
 
   const mat = layout.mat;
   const surfaceY = layout.hittingSurfaceY;
-  plane.constant = -surfaceY;
   const [tx, , tz] = layout.ball;
-  const b = layout.room.bounds;
-
-  const onDown = (e: ThreeEvent<PointerEvent>) => {
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    if (!e.ray.intersectPlane(plane, hit)) return;
-    drag.current = { dx: tx - hit.x, dz: tz - hit.z };
-    (e.target as unknown as Element).setPointerCapture?.(e.pointerId);
-    if (controls) controls.enabled = false;
-    gl.domElement.style.cursor = 'grabbing';
-  };
-  const onMove = (e: ThreeEvent<PointerEvent>) => {
-    if (!drag.current) return;
-    e.stopPropagation();
-    if (!e.ray.intersectPlane(plane, hit)) return;
-    const snap = (v: number) => Math.round(v / SNAP) * SNAP;
-    const xM = Math.min(b.maxX - 0.1, Math.max(b.minX + 0.1, snap(hit.x + drag.current.dx)));
-    const zM = Math.min(b.maxZ - 0.1, Math.max(b.minZ + 0.1, snap(hit.z + drag.current.dz)));
-    setTee({ xM: Math.round(xM * 1000) / 1000, zM: Math.round(zM * 1000) / 1000 });
-  };
-  const onUp = (e: ThreeEvent<PointerEvent>) => {
-    if (!drag.current) return;
-    drag.current = null;
-    (e.target as unknown as Element).releasePointerCapture?.(e.pointerId);
-    if (controls) controls.enabled = true;
-    gl.domElement.style.cursor = 'grab';
-  };
-  const handlers = {
-    onPointerDown: onDown,
-    onPointerMove: onMove,
-    onPointerUp: onUp,
-    onPointerCancel: onUp,
-    onPointerOver: () => { if (!drag.current) gl.domElement.style.cursor = 'grab'; },
-    onPointerOut: () => { if (!drag.current) gl.domElement.style.cursor = ''; },
-  };
 
   if (!mat || !show) {
     // still allow dragging the tee by grabbing a disc around the ball
@@ -111,11 +70,13 @@ export function MatRig({ layout, show }: { layout: Layout; show: boolean }) {
   const stanceSide = layout.golfer.frame.handed === 'right' ? -1 : 1;
   const logoLen = Math.min(0.42, d - 0.12);
   return (
-    <group position={mat.center} {...handlers}>
+    // tilt about the ball on the hitting surface (3D swing plate)
+    <group position={[tx, surfaceY, tz]} rotation={frameEuler(layout.golfer.frame)}>
+    <group position={[mat.center[0] - tx, -hgt / 2, mat.center[2] - tz]} {...handlers}>
       {/* base / swing platform */}
       <mesh castShadow receiveShadow>
         <boxGeometry args={[w, hgt, d]} />
-        <meshStandardMaterial color={platform ? '#3B3631' : '#151818'} roughness={0.85} />
+        <meshStandardMaterial color={blocked ? '#5A2320' : platform ? '#3B3631' : '#151818'} roughness={0.85} />
       </mesh>
       <mesh position={[0, hgt / 2 + 0.0006, 0]} rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[w - 0.03, d - 0.03]} />
@@ -138,6 +99,7 @@ export function MatRig({ layout, show }: { layout: Layout; show: boolean }) {
         <cylinderGeometry args={[0.009, 0.011, 0.004, 12]} />
         <meshStandardMaterial color="#202426" roughness={0.6} />
       </mesh>
+    </group>
     </group>
   );
 }

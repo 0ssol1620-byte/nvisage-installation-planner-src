@@ -132,7 +132,8 @@ export const PRODUCTS: Record<ProductId, ProductSpec> = {
       cites: [{ doc: 'D01', page: 3, quote: '16" x 20"' }, { doc: 'D01', page: 7, diagram: 'blue box = configurable area, Tee Zone at its centre' }],
     },
     mountHeightIn: {
-      min: 110.24, max: 118,
+      // Owner decision DL-41: maximum 3.000 m (118.11″, as N2). The manual prints 118″ (2.997 m).
+      min: 110.24, max: 118.11,
       cites: [{ doc: 'D01', page: 4, quote: '110.24" to 118"' }, { doc: 'D10', page: 10, quote: 'approximately 118 inches' }],
     },
     mountHeightDatum: {

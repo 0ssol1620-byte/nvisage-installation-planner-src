@@ -26,7 +26,7 @@ describe('ceiling-mounted sensor height (hitting surface → ceiling)', () => {
 
   it('passes between the minimum and maximum ceiling and states both limits when it fails', () => {
     usePlanner.setState({ state: defaultState('N1') });
-    const mat = usePlanner.getState().state.mat.heightM;
+    const mat = computeLayout(usePlanner.getState().state, PRODUCTS.N1).hittingSurfaceY;
     usePlanner.getState().setRoom({ heightM: 2.95 });
     expect(check('N1').status).toBe('PASS');
     expect(check('N1').params?.surface).toBeCloseTo(2.95 - mat, 3);
@@ -37,7 +37,7 @@ describe('ceiling-mounted sensor height (hitting surface → ceiling)', () => {
 
     usePlanner.getState().setRoom({ heightM: 3.3 });
     expect(check('N1').status).toBe('FAIL');
-    expect(check('N1').params?.maxCeiling).toBe(Math.floor((inToM(118) + mat) * 1000) / 1000);
+    expect(check('N1').params?.maxCeiling).toBe(Math.floor((inToM(118.11) + mat) * 1000) / 1000);
   });
 
   it('a 150 mm swing plate raises the hitting surface and the required ceiling with it', () => {

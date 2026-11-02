@@ -5,6 +5,7 @@ import type { ProductId } from '../data/specs/products';
 import { sensorModelUrl } from '../data/assets/manifest';
 import { N1Model, N2Model, NeoEModel, useLogo } from './ProductModels';
 import { styleProductModel } from './ModelStyling';
+import { OCCLUDER_LAYER } from './RiggedGolfer';
 
 /**
  * Product model: the approved exterior model (DL-35) finished to match the product photos
@@ -39,6 +40,8 @@ function GlbModel({ url, product, onShow }: { url: string; product: ProductId; o
   const object = useMemo(() => {
     const clone = scene.clone(true);
     styleProductModel(clone, product, logo);
+    // an overhead sensor in the light path shades the picture
+    clone.traverse((o) => o.layers.enable(OCCLUDER_LAYER));
     return clone;
   }, [scene, product, logo]);
   useLayoutEffect(() => onShow(), [onShow, url]);

@@ -129,13 +129,14 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
 }
 
 /** Unitless numeric input (e.g. projector throw ratio). */
-export function NumberField({ label, value, onChange, range, step = 0.05, hint }: {
+export function NumberField({ label, value, onChange, range, step = 0.05, hint, unit = ':1' }: {
   label: string;
   value: number;
   onChange: (v: number) => void;
   range: readonly [number, number];
   step?: number;
   hint?: string;
+  unit?: string;
 }) {
   const { t } = useT();
   const id = useId();
@@ -171,7 +172,7 @@ export function NumberField({ label, value, onChange, range, step = 0.05, hint }
             if (e.target.value.trim() !== '' && Number.isFinite(v) && v >= range[0] && v <= range[1]) onChange(v);
           }}
         />
-        <span className="field__unit" aria-hidden="true">:1</span>
+        <span className="field__unit" aria-hidden="true">{unit}</span>
         <button type="button" className="stepper" aria-label={`${label} +`} onClick={() => commit((valid ? parsed : value) + step)}>+</button>
       </div>
       {error ? <p className="field__error" role="alert">{error}</p> : hint ? <p className="field__hint">{hint}</p> : null}
@@ -204,5 +205,27 @@ export function SelectField({ label, value, onChange, groups }: {
         </select>
       </div>
     </div>
+  );
+}
+
+/** Quick drag control under a length field (same value, coarse steps). */
+export function SliderRow({ label, valueM, rangeM, stepM = 0.01, onChange }: {
+  label: string;
+  valueM: number;
+  rangeM: readonly [number, number];
+  stepM?: number;
+  onChange: (m: number) => void;
+}) {
+  return (
+    <input
+      type="range"
+      className="field__slider"
+      aria-label={label}
+      min={rangeM[0]}
+      max={rangeM[1]}
+      step={stepM}
+      value={Math.min(rangeM[1], Math.max(rangeM[0], valueM))}
+      onChange={(e) => onChange(Math.round(Number(e.target.value) * 1000) / 1000)}
+    />
   );
 }

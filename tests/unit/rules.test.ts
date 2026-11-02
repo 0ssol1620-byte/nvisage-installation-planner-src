@@ -15,7 +15,7 @@ const find = (checks: DomainCheck[], id: string): DomainCheck => {
 describe('rules engine — blueprint §14.2 boundary cases', () => {
   it('mount height just inside / outside the published N1 range', () => {
     const lo = inToM(110.24);
-    const hi = inToM(118);
+    const hi = inToM(118.11);
     // hitting surface → ceiling (DL-37)
     expect(mountHeightStatus(lo, [lo, hi])).toBe('PASS');
     expect(mountHeightStatus(hi, [lo, hi])).toBe('PASS');
@@ -34,10 +34,12 @@ describe('rules engine — blueprint §14.2 boundary cases', () => {
     expect(c.params?.below).toBeCloseTo(inToM(110.24) - 2.6, 9);
     s.room.heightM = 3.2;
     expect(find(evaluate(s, PRODUCTS.N1).checks, 'sensor-mount-height').status).toBe('FAIL');
-    // N2 allows up to 118.11 in (3.000 m); N1 only 118 in (2.997 m)
+    // N1 and N2 both allow up to 3.000 m (DL-41)
     s.room.heightM = 2.999;
-    expect(find(evaluate(s, PRODUCTS.N1).checks, 'sensor-mount-height').status).toBe('FAIL');
+    expect(find(evaluate(s, PRODUCTS.N1).checks, 'sensor-mount-height').status).toBe('PASS');
     expect(find(evaluate({ ...s, product: 'N2' }, PRODUCTS.N2).checks, 'sensor-mount-height').status).toBe('PASS');
+    s.room.heightM = 3.001;
+    expect(find(evaluate(s, PRODUCTS.N1).checks, 'sensor-mount-height').status).toBe('FAIL');
   });
 
   it('tee too close to the front wall pushes the sensor out of the room → FAIL', () => {

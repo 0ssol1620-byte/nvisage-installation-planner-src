@@ -17,7 +17,7 @@ import type { Rect2, ZoneRect } from './zone-geometry';
 import { rectFromCentre, toRect2 } from './zone-geometry';
 import { inToM } from './units';
 import type { GolferFrame, SwingSample } from './swing';
-import { swingExtents, swingSamples, swingTopY } from './swing';
+import { stanceCentre, swingExtents, swingSamples, swingTopY } from './swing';
 import type { Equipment, ResolvedEnclosure, ResolvedProjector, ResolvedScreen } from './equipment';
 import { resolveEquipment } from './equipment';
 
@@ -34,6 +34,8 @@ export type DimensionLine = {
   valueM: number;
   kind: 'room' | 'official' | 'info' | 'swing';
   labelKey: string;
+  /** set by the view from the checks: the dimension belongs to a requirement that is not met */
+  tone?: 'FAIL' | 'CAUTION';
 };
 
 type LayoutBase = {
@@ -49,8 +51,10 @@ type LayoutBase = {
   /** Carl's Place enclosure: frame from the screen plane (minZ) to the front edge (maxZ). */
   enclosure: (ResolvedEnclosure & { minX: number; maxX: number; minZ: number; maxZ: number; topY: number }) | null;
   projector: (ResolvedProjector & {
-    /** Projected 16:9 image corners: bottom-left, bottom-right, top-right, top-left. */
+    /** Projected 16:9 image corners on the projection plane: bottom-left, bottom-right, top-right, top-left. */
     corners: [Vec3, Vec3, Vec3, Vec3];
+    /** lit part of the screen (image ∩ screen) on the projection plane; null when the image misses the screen */
+    lit: { minX: number; maxX: number; minY: number; maxY: number } | null;
     throwDistanceM: number;
   }) | null;
   golfer: {
@@ -60,6 +64,10 @@ type LayoutBase = {
     topY: number;
     topAt: Vec3;
     extents: { minX: number; maxX: number; minZ: number; maxZ: number };
+    /** stance centre (between the ankles) on the hitting surface */
+    centre: Vec3;
+    /** horizontal swing reach from the stance centre: toward the golfer's back, toward the ball side, toward the back wall (+Z) */
+    reach: Record<'back' | 'front' | 'rear', { radiusM: number; at: Vec3 }>;
   };
   dimensions: DimensionLine[];
 };
@@ -110,22 +118,30 @@ export function computeLayout(state: PlannerStateV1, spec: ProductSpec): Layout 
 
   let projector: LayoutBase['projector'] = null;
   if (pj && sc) {
-    // Content fills the viewable screen (the 16:9 panel is zoomed to the screen height; narrower screens are pillarboxed).
     const z = sc.projectionZ + 0.004;
-    const hw = sc.widthM / 2;
-    const bottom = sc.bottomM;
-    const top = sc.bottomM + sc.heightM;
+    const im = pj.image;
+    // The software fits the game into the lit part of the screen; the rest of the 16:9 image is projected black.
+    const lit = {
+      minX: Math.max(im.minX, -sc.widthM / 2), maxX: Math.min(im.maxX, sc.widthM / 2),
+      minY: Math.max(im.minY, sc.bottomM), maxY: Math.min(im.maxY, sc.bottomM + sc.heightM),
+    };
     projector = {
       ...pj,
-      corners: [[-hw, bottom, z], [hw, bottom, z], [hw, top, z], [-hw, top, z]],
+      corners: [[im.minX, im.minY, z], [im.maxX, im.minY, z], [im.maxX, im.maxY, z], [im.minX, im.maxY, z]],
+      lit: lit.maxX - lit.minX > 0.01 && lit.maxY - lit.minY > 0.01 ? lit : null,
       throwDistanceM: pj.distanceM,
     };
   }
-  const frame: GolferFrame = { origin: [state.tee.xM, hittingSurfaceY, state.tee.zM], handed: state.handedness };
+  const frame: GolferFrame = {
+    origin: [state.tee.xM, hittingSurfaceY, state.tee.zM], handed: state.handedness,
+    pitchDeg: m ? state.mat.pitchDeg : 0, rollDeg: m ? state.mat.rollDeg : 0,
+  };
   const samples = swingSamples(state.golfer.heightM, state.golfer.club, frame);
   const top = swingTopY(samples);
+  const centre = stanceCentre(state.golfer.heightM, state.golfer.club, frame);
   const golfer: LayoutBase['golfer'] = {
     frame, heightM: state.golfer.heightM, samples, topY: top.y, topAt: top.at, extents: swingExtents(samples),
+    centre, reach: swingReach(samples, centre, state.handedness === 'right' ? 1 : -1),
   };
 
   const base: LayoutBase = {
@@ -157,6 +173,7 @@ export function computeLayout(state: PlannerStateV1, spec: ProductSpec): Layout 
       id: 'swing-top', from: [top.at[0], top.y, top.at[2]], to: [top.at[0], H, top.at[2]],
       valueM: H - top.y, kind: 'swing', labelKey: 'dim.swingCeiling',
     });
+    base.dimensions.push(...swingReachDims(golfer, base, state.handedness === 'right' ? 1 : -1));
   }
   if (projector && sc) {
     base.dimensions.push({
@@ -165,6 +182,54 @@ export function computeLayout(state: PlannerStateV1, spec: ProductSpec): Layout 
     });
   }
   return isOverhead(spec) ? overheadLayout(state, spec, base) : portableLayout(state, spec, base);
+}
+
+/** Farthest club point (head edge) from the stance centre in each horizontal direction. */
+function swingReach(samples: SwingSample[], c: Vec3, side: 1 | -1): LayoutBase['golfer']['reach'] {
+  // the golfer's back faces −X (right-handed) / +X (left-handed); the ball side is the opposite
+  const dirs = { back: [-side, 0] as const, front: [side, 0] as const, rear: [0, 1] as const };
+  const out = {} as LayoutBase['golfer']['reach'];
+  for (const [k, d] of Object.entries(dirs) as [keyof typeof dirs, readonly [number, number]][]) {
+    let best = { radiusM: 0, at: c };
+    for (const s of samples) {
+      for (const p of [s.head, s.gripEnd]) {
+        const r = (p[0] - c[0]) * d[0] + (p[2] - c[2]) * d[1] + (p === s.head ? s.headR : 0.012);
+        if (r > best.radiusM) best = { radiusM: r, at: p };
+      }
+    }
+    out[k] = best;
+  }
+  return out;
+}
+
+/**
+ * Swing radius to the golfer's back, to the ball side and toward the back wall, each followed by the
+ * remaining distance to the wall (or the enclosure net) — drawn on the hitting surface so the Top view reads them.
+ */
+function swingReachDims(g: LayoutBase['golfer'], base: LayoutBase, side: 1 | -1): DimensionLine[] {
+  const y = base.hittingSurfaceY + 0.012;
+  const c = g.centre;
+  const r = base.room.bounds;
+  const enc = base.enclosure;
+  const out: DimensionLine[] = [];
+  for (const k of ['back', 'front'] as const) {
+    const dir = k === 'back' ? -side : side;
+    const reachX = c[0] + dir * g.reach[k].radiusM;
+    // inside the enclosure the side net bounds the swing; otherwise the wall
+    const inEnc = !!enc && g.reach[k].at[2] < enc.maxZ && g.reach[k].at[2] > enc.minZ;
+    const limitX = dir > 0 ? (inEnc ? Math.min(r.maxX, enc!.maxX - enc!.pipeOdM) : r.maxX) : (inEnc ? Math.max(r.minX, enc!.minX + enc!.pipeOdM) : r.minX);
+    const z = c[2];
+    out.push({ id: `swing-radius-${k}`, from: [c[0], y, z], to: [reachX, y, z], valueM: g.reach[k].radiusM, kind: 'swing', labelKey: `dim.swingRadius.${k}` });
+    out.push({
+      id: `swing-clear-${k}`, from: [reachX, y, z], to: [limitX, y, z], valueM: (limitX - reachX) * dir, kind: 'swing',
+      labelKey: inEnc ? `dim.swingClear.${k}Net` : `dim.swingClear.${k}`,
+    });
+  }
+  const rz = c[2] + g.reach.rear.radiusM;
+  const x = c[0];
+  out.push({ id: 'swing-radius-rear', from: [x, y, c[2]], to: [x, y, rz], valueM: g.reach.rear.radiusM, kind: 'swing', labelKey: 'dim.swingRadius.rear' });
+  out.push({ id: 'swing-clear-rear', from: [x, y, rz], to: [x, y, r.maxZ], valueM: r.maxZ - rz, kind: 'swing', labelKey: 'dim.swingClear.rear' });
+  return out;
 }
 
 function overheadLayout(state: PlannerStateV1, spec: OverheadSpec, base: LayoutBase): OverheadLayout {

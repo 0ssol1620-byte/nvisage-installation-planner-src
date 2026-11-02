@@ -28,6 +28,8 @@ type Actions = {
   toggleLayer: (l: LayerId) => void;
   setPlan2d: (on: boolean) => void;
   resetCameraTick: () => void;
+  undo: () => void;
+  redo: () => void;
 };
 
 type Store = {
@@ -36,7 +38,15 @@ type Store = {
   plan2d: boolean;
   cameraResetCounter: number;
   shareNotice: ShareNotice;
+  /** undo / redo stacks (UI-only, not shared) */
+  past: PlannerStateV1[];
+  future: PlannerStateV1[];
 } & Actions;
+
+/** Changes closer together than this (a drag, a slider, typing) undo as one step. */
+const UNDO_COALESCE_MS = 600;
+const UNDO_LIMIT = 80;
+let lastEdit = 0;
 
 const HASH_KEY = 's';
 /** Last token this tab wrote to the URL: a reload of your own page is not a "shared setup". */
@@ -66,12 +76,34 @@ function initial(): { state: PlannerStateV1; notice: ShareNotice } {
 const init = initial();
 
 export const usePlanner = create<Store>((set) => {
-  const update = (fn: (s: PlannerStateV1) => PlannerStateV1) => set((st) => ({ state: fn(st.state) }));
+  const update = (fn: (s: PlannerStateV1) => PlannerStateV1) =>
+    set((st) => {
+      const next = fn(st.state);
+      if (next === st.state) return {};
+      const now = Date.now();
+      const coalesce = now - lastEdit < UNDO_COALESCE_MS && st.past.length > 0;
+      lastEdit = now;
+      return { state: next, past: coalesce ? st.past : [...st.past, st.state].slice(-UNDO_LIMIT), future: [] };
+    });
   return {
     state: init.state,
     plan2d: false,
     cameraResetCounter: 0,
     shareNotice: init.notice,
+    past: [],
+    future: [],
+    undo: () => set((st) => {
+      const prev = st.past[st.past.length - 1];
+      if (!prev) return {};
+      lastEdit = 0;
+      return { state: prev, past: st.past.slice(0, -1), future: [st.state, ...st.future].slice(0, UNDO_LIMIT) };
+    }),
+    redo: () => set((st) => {
+      const next = st.future[0];
+      if (!next) return {};
+      lastEdit = 0;
+      return { state: next, past: [...st.past, st.state].slice(-UNDO_LIMIT), future: st.future.slice(1) };
+    }),
     setRoom: (patch) =>
       update((s) => {
         const room = { ...s.room, ...patch };

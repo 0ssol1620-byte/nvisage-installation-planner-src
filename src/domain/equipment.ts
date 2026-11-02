@@ -10,7 +10,7 @@ import { inToM } from './units';
 /** Ceiling-mount hardware between the ceiling and the projector body. */
 export const PROJECTOR_MOUNT_GAP_M = 0.05;
 /** Native panel aspect of every catalog projector (16:9). */
-const PANEL_ASPECT = 16 / 9;
+export const PANEL_ASPECT = 16 / 9;
 
 export type ResolvedScreen = {
   widthM: number; // viewable width (flat) or width at projection plane (curved)
@@ -50,7 +50,12 @@ export type ResolvedMat = {
 
 export type ResolvedProjector = {
   model: ProjectorModel;
+  placement: 'auto' | 'manual';
   throwRatio: number;
+  /** projected 16:9 image on the projection plane (world x / y) */
+  image: { minX: number; maxX: number; minY: number; maxY: number };
+  /** vertical lens shift in use, × image height (0 for fixed-lens models) */
+  lensShift: number;
   /** native 16:9 panel image at the screen plane */
   imageWM: number;
   imageHM: number;
@@ -133,11 +138,39 @@ export function resolveEquipment(state: PlannerStateV1): Equipment {
   const pm = state.projector.model === 'none' ? null : projectorById(state.projector.model);
   if (pm && screen) {
     const ratio = Math.min(pm.throwMax, Math.max(pm.throwMin, state.projector.throwRatio));
-    const imageWM = Math.max(screen.widthM, screen.heightM * PANEL_ASPECT);
-    const imageHM = imageWM / PANEL_ASPECT;
-    const imageTopM = screen.bottomM + screen.heightM;
+    // image that fills the screen (auto placement; also the reference for the distance range)
+    const fillWM = Math.max(screen.widthM, screen.heightM * PANEL_ASPECT);
     const size: [number, number, number] = [inToM(pm.sizeIn.w), inToM(pm.sizeIn.h), inToM(pm.sizeIn.d)];
     const ceiling = state.room.heightM;
+    const screenTop = screen.bottomM + screen.heightM;
+    if (state.projector.placement === 'manual') {
+      // The image follows the lens: width = distance / throw ratio, centred on the lens left/right;
+      // inverted ceiling mount puts the image top (offset − 100 %) × image height below the lens axis,
+      // and lens shift (if any) moves it toward the screen centre.
+      const distanceM = state.projector.distanceM;
+      const imageWM = distanceM / ratio;
+      const imageHM = imageWM / PANEL_ASPECT;
+      const lensX = state.projector.xM;
+      const lensY = state.projector.lensYM;
+      const top0 = lensY - (pm.offsetPct / 100 - 1) * imageHM;
+      const want = screen.bottomM + screen.heightM / 2 + imageHM / 2; // image top that centres it on the screen
+      const lensShift = pm.lensShiftV > 0 ? Math.max(-pm.lensShiftV, Math.min(pm.lensShiftV, (want - top0) / imageHM)) : 0;
+      const imageTopM = top0 + lensShift * imageHM;
+      const lensZ = screen.projectionZ + distanceM;
+      projector = {
+        model: pm, placement: 'manual', throwRatio: ratio,
+        image: { minX: lensX - imageWM / 2, maxX: lensX + imageWM / 2, minY: imageTopM - imageHM, maxY: imageTopM },
+        lensShift, imageWM, imageHM, imageTopM, distanceM,
+        distanceRangeM: [pm.throwMin * fillWM, pm.throwMax * fillWM],
+        lens: [lensX, lensY, lensZ],
+        body: { center: [lensX, lensY, lensZ + size[2] / 2], size },
+        dropM: ceiling - (lensY + size[1] / 2),
+      };
+      return { screen, enclosure, mat, projector };
+    }
+    const imageWM = fillWM;
+    const imageHM = imageWM / PANEL_ASPECT;
+    const imageTopM = screenTop;
     // Inverted ceiling mount: the image top edge sits (offset − 100 %) × image height below the lens axis.
     const baseLensY = imageTopM + (pm.offsetPct / 100 - 1) * imageHM;
     const highest = ceiling - PROJECTOR_MOUNT_GAP_M - size[1] / 2;
@@ -155,7 +188,10 @@ export function resolveEquipment(state: PlannerStateV1): Equipment {
       : baseLensY;
     projector = {
       model: pm,
+      placement: 'auto',
       throwRatio: ratio,
+      image: { minX: -imageWM / 2, maxX: imageWM / 2, minY: imageTopM - imageHM, maxY: imageTopM },
+      lensShift: imageHM > 0 ? (lensY - baseLensY) / imageHM : 0,
       imageWM,
       imageHM,
       imageTopM,
