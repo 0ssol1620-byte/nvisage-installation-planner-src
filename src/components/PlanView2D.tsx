@@ -114,7 +114,7 @@ export function PlanView2D({ layout }: { layout: Layout }) {
           </g>
           {layout.kind === 'overhead' && (
             <text x={layout.lensFloorPoint[2] + fsSide * 0.5} y={H / 2} fontSize={fsSide} fill={SCENE.brand} textAnchor="start" dominantBaseline="middle">
-              {t('dim.mountHeight')} {layout.mountHeightSpanM ? `${fmt.len(layout.mountHeightSpanM.min)}–${fmt.len(layout.mountHeightSpanM.max)}` : fmt.len(layout.mountHeightFromSurfaceM)}
+              {t('dim.mountHeight')} {fmt.len(layout.mountHeightFromSurfaceM)}
             </text>
           )}
           <text x={layout.golfer.topAt[2]} y={H - layout.golfer.topY - fsSide * 0.6} fontSize={fsSide * 0.85} fill={SCENE.warning} textAnchor="middle">

@@ -301,8 +301,9 @@ function PlateTilt() {
   };
   const now = computeLayout(state, PRODUCTS[state.product]);
   const surfaceNow = now.hittingSurfaceY;
-  const span = now.kind === 'overhead' ? now.mountHeightSpanM : null;
-  const surfaceLevel = computeLayout({ ...state, mat: { ...mat, pitchDeg: 0, rollDeg: 0 } }, PRODUCTS[state.product]).hittingSurfaceY;
+  const levelL = computeLayout({ ...state, mat: { ...mat, pitchDeg: 0, rollDeg: 0 } }, PRODUCTS[state.product]);
+  const sensorH = now.kind === 'overhead' && levelL.kind === 'overhead' ? { now: now.mountHeightFromSurfaceM, base: levelL.mountHeightFromSurfaceM } : null;
+  const surfaceLevel = levelL.hittingSurfaceY;
   const maxP = clampTo(15, (v) => fits(v, mat.rollDeg));
   const maxR = clampTo(15, (v) => fits(mat.pitchDeg, v));
   return (
@@ -322,7 +323,7 @@ function PlateTilt() {
             <NumberField label={t('field.roll')} value={mat.rollDeg} range={LIMITS.tiltDeg} step={1} unit="°" onChange={(v) => setMat({ rollDeg: clampTo(Math.round(v), (x) => fits(mat.pitchDeg, x)) })} />
           </div>
           {(mat.pitchDeg !== 0 || mat.rollDeg !== 0) && <p className="note">{t('field.tiltSurface', { now: surfaceNow, base: surfaceLevel, onAxis: Math.abs(surfaceNow - surfaceLevel) < 0.0005 ? 1 : 0 })}</p>}
-          {span && <p className="note">{t('field.tiltSpan', { lo: span.min, hi: span.max, ball: (now as { mountHeightFromSurfaceM: number }).mountHeightFromSurfaceM })}</p>}
+          {sensorH && (mat.pitchDeg !== 0 || mat.rollDeg !== 0) && <p className="note">{t('field.tiltSensor', sensorH)}</p>}
           <p className="note note--muted">{t('field.tiltMax', { pitch: maxP, roll: maxR, thin: maxP < 5 || maxR < 5 ? (mat.model === 'custom' ? 2 : 1) : 0 })}</p>
           <p className="note note--muted">{t('field.tiltNote')}</p>
         </>

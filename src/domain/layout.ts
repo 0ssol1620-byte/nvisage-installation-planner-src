@@ -34,8 +34,6 @@ export type DimensionLine = {
   from: Vec3;
   to: Vec3;
   valueM: number;
-  /** a range (e.g. surface → ceiling over a tilted measuring area): label reads valueM–valueMaxM */
-  valueMaxM?: number;
   kind: 'room' | 'official' | 'info' | 'swing';
   labelKey: string;
   /** set by the view from the checks: the dimension belongs to a requirement that is not met */
@@ -87,13 +85,13 @@ export type OverheadLayout = LayoutBase & {
   /** Height of the mount plane above the floor and above the hitting surface. */
   /** floor → ceiling mount plane (top of the sensor) */
   mountHeightFromFloorM: number;
-  /** hitting surface (mat / swing plate top) at the ball → ceiling */
-  mountHeightFromSurfaceM: number;
   /**
-   * Tilted 3D swing plate: hitting surface → ceiling over the sensor's measuring area (published max area
-   * around the tee, on the plate) — the surface is no longer one height, so this range is what is checked.
+   * Installation height that is checked: hitting surface → ceiling, measured vertically under the sensor
+   * lens. On a tilted 3D swing plate it is the plane of the plate top (extended) under the lens.
    */
-  mountHeightSpanM: { min: number; max: number; minAt: Vec3; maxAt: Vec3 } | null;
+  mountHeightFromSurfaceM: number;
+  /** hitting surface at the ball → ceiling (equal to the above on a level mat) */
+  mountHeightAtBallM: number;
   lensFloorPoint: Vec3;
   lensToTeeM: number;
   calibrationBoardCenter: Vec3;
@@ -278,26 +276,15 @@ function overheadLayout(state: PlannerStateV1, spec: OverheadSpec, base: LayoutB
       ? [{ id: 'ready', rect: toWorld(state.zones.N1.ready) }, { id: 'tee', rect: toWorld(state.zones.N1.tee) }]
       : [{ id: 'basic', rect: toWorld(state.zones.N2.basic) }, { id: 'tee', rect: toWorld(state.zones.N2.tee) }];
 
-  // tilted plate: surface heights over the measuring area (its corners, kept on the plate) and at the ball
-  let span: OverheadLayout['mountHeightSpanM'] = null;
+  // hitting surface directly under the lens: on a tilted plate, the plate-top plane there
   const m = base.equipment.mat;
-  if (m && base.plateTop && base.matRect) {
-    const f = base.golfer.frame;
-    const r = base.matRect;
-    const pts: Vec3[] = [[cx, base.hittingSurfaceY, cz], ...([[primary.minX, primary.minZ], [primary.maxX, primary.minZ], [primary.maxX, primary.maxZ], [primary.minX, primary.maxZ]] as const).map(([x0, z0]) => {
-      const x = Math.min(r.maxX, Math.max(r.minX, x0));
-      const z = Math.min(r.maxZ, Math.max(r.minZ, z0));
-      return [x, surfaceHeightAt(x, z, m.centerX, m.centerZ, m.heightM, f), z] as Vec3;
-    })];
-    const hi = pts.reduce((a2, p) => (p[1] > a2[1] ? p : a2));
-    const lo = pts.reduce((a2, p) => (p[1] < a2[1] ? p : a2));
-    span = { min: top - hi[1], max: top - lo[1], minAt: hi, maxAt: lo };
-  }
+  const underLensY = m && base.plateTop
+    ? surfaceHeightAt(lensX, lensZ, m.centerX, m.centerZ, m.heightM, base.golfer.frame)
+    : base.hittingSurfaceY;
   const dims = [...base.dimensions];
   dims.push({
-    id: 'mount-height', from: [lensX + body.size[0] / 2 + 0.08, base.hittingSurfaceY, lensZ], to: [lensX + body.size[0] / 2 + 0.08, top, lensZ],
-    valueM: span ? span.min : top - base.hittingSurfaceY, valueMaxM: span && span.max - span.min >= 0.0005 ? span.max : undefined,
-    kind: 'official', labelKey: 'dim.mountHeight',
+    id: 'mount-height', from: [lensX + body.size[0] / 2 + 0.08, underLensY, lensZ], to: [lensX + body.size[0] / 2 + 0.08, top, lensZ],
+    valueM: top - underLensY, kind: 'official', labelKey: 'dim.mountHeight',
   });
   dims.push({
     id: 'lens-to-tee', from: [lensX, base.hittingSurfaceY + 0.004, lensZ], to: [lensX, base.hittingSurfaceY + 0.004, state.tee.zM],
@@ -311,9 +298,9 @@ function overheadLayout(state: PlannerStateV1, spec: OverheadSpec, base: LayoutB
     sensorRotationY: 0,
     sensorBody: body,
     mountHeightFromFloorM: top,
-    mountHeightFromSurfaceM: top - base.hittingSurfaceY,
-    mountHeightSpanM: span,
-    lensFloorPoint: [lensX, base.hittingSurfaceY, lensZ],
+    mountHeightFromSurfaceM: top - underLensY,
+    mountHeightAtBallM: top - base.hittingSurfaceY,
+    lensFloorPoint: [lensX, underLensY, lensZ],
     lensToTeeM: offset,
     calibrationBoardCenter: [state.tee.xM, base.hittingSurfaceY, state.tee.zM],
     maxArea: { center: [cx, base.hittingSurfaceY, cz], primary, sideAM: a, sideBM: b, datumStatus: spec.maxArea.centreDatum },

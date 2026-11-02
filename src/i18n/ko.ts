@@ -319,9 +319,9 @@ export const ko: Messages = {
   'field.roll': '좌우 경사',
   'field.tiltNote': '앞뒤 +: 목표 방향이 높은 오르막 · 좌우 +: 공이 발보다 높음. 플레이트 바닥은 바닥면에 놓이고 윗면이 플레이트 중앙을 축으로 기울어집니다(두께 = 중앙 높이). 공 위치 높이가 바뀌면 타석→천장(센서) 높이도 함께 바뀌고, 골퍼와 스윙 궤적도 함께 기울어집니다(추정).',
   'field.tiltSurface': (p, f) => p.onAxis
-    ? `공이 기울기 축(플레이트 중앙) 위에 있어 공 위치 타석 높이는 ${f.len(n(p.now))} 그대로입니다. 다만 센서가 보는 측정 영역 안에서는 위치마다 높이가 달라집니다. 공이 중앙에서 떨어져 있으면 "중앙 → 공"에 거리를 입력하세요.`
-    : `공 위치 타석 높이 ${f.len(n(p.now))} (수평일 때 ${f.len(n(p.base))}, ${Number(p.now) >= Number(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}) — 타석→천장(센서) 높이도 그만큼 ${Number(p.now) >= Number(p.base) ? '줄어듭니다' : '늘어납니다'}.`,
-  'field.tiltSpan': (p, f) => `센서 측정 영역의 타석→천장: ${f.len(n(p.lo))}–${f.len(n(p.hi))} (공 위치 ${f.len(n(p.ball))}). 영역 전체가 설치 높이 범위 안에 있어야 합니다.`,
+    ? `공이 기울기 축(플레이트 중앙) 위에 있어 공 위치 타석 높이는 ${f.len(n(p.now))} 그대로입니다. 공이 중앙에서 떨어져 있으면 "중앙 → 공"에 거리를 입력하세요.`
+    : `공 위치 타석 높이 ${f.len(n(p.now))} (수평일 때 ${f.len(n(p.base))}, ${Number(p.now) >= Number(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}).`,
+  'field.tiltSensor': (p, f) => `센서 바로 아래 타석→천장 ${f.len(n(p.now))} (수평일 때 ${f.len(n(p.base))}, ${n(p.now) >= n(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}) — 설치 높이 판정에 이 값을 씁니다.`,
   'field.ballOffset': '중앙 → 공 (+ 공 쪽)',
   'field.tiltMax': (p) => `현재 두께로 가능한 최대: 앞뒤 ${p.pitch}° · 좌우 ${p.roll}°${p.thin === 2 ? ' — 두께를 늘리면 더 기울일 수 있습니다.' : p.thin ? ' — 더 기울이려면 매트를 "기타 매트(크기 직접 입력)"로 바꾸고 두께를 늘리세요.' : ''}`,
   // app tools
@@ -373,9 +373,9 @@ function sidesKo(s: string): string {
   return s.split(',').map((x) => k[x] ?? x).join('·');
 }
 
-/** surface → ceiling: one value, or over a tilted measuring area its range (and the value at the ball) */
+/** surface → ceiling; on a tilted plate it is measured under the sensor, with the value at the ball */
 function surfaceKo(p: Record<string, unknown>, f: { len: (m: number) => string }): string {
-  return p.spanLo !== undefined
-    ? `기울어진 측정 영역에서 ${f.len(Number(p.spanLo))}–${f.len(Number(p.spanHi))}(공 위치 ${f.len(Number(p.surface))})`
+  return p.atBall !== undefined
+    ? `${f.len(Number(p.surface))}(기울어진 플레이트, 센서 바로 아래 기준 · 공 위치에서는 ${f.len(Number(p.atBall))})`
     : f.len(Number(p.surface));
 }

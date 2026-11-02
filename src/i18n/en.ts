@@ -319,9 +319,9 @@ export const en: Messages = {
   'field.roll': 'Side slope',
   'field.tiltNote': 'Front / back +: uphill toward the target · side +: ball above the feet. The plate body stands on the floor and its top tilts about the plate centre (thickness = height at the centre). When the ball rises or falls, the hitting surface → ceiling (sensor) height changes with it; the golfer and the swing path tilt too (estimate).',
   'field.tiltSurface': (p, f) => p.onAxis
-    ? `The ball is on the tilt axis (plate centre), so the hitting surface at the ball stays ${f.len(n(p.now))}; across the sensor's measuring area the height still varies. If the ball sits off the centre, enter the distance in "Centre → ball".`
-    : `Hitting surface at the ball ${f.len(n(p.now))} (level: ${f.len(n(p.base))}, ${Number(p.now) >= Number(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}) — the hitting surface → ceiling (sensor) height ${Number(p.now) >= Number(p.base) ? 'drops' : 'grows'} by the same amount.`,
-  'field.tiltSpan': (p, f) => `Hitting surface → ceiling over the sensor's measuring area: ${f.len(n(p.lo))}–${f.len(n(p.hi))} (${f.len(n(p.ball))} at the ball). The whole area must be inside the mount height range.`,
+    ? `The ball is on the tilt axis (plate centre), so the hitting surface at the ball stays ${f.len(n(p.now))}. If the ball sits off the centre, enter the distance in "Centre → ball".`
+    : `Hitting surface at the ball ${f.len(n(p.now))} (level: ${f.len(n(p.base))}, ${Number(p.now) >= Number(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}).`,
+  'field.tiltSensor': (p, f) => `Hitting surface → ceiling under the sensor ${f.len(n(p.now))} (level: ${f.len(n(p.base))}, ${n(p.now) >= n(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}) — the mount height check uses this value.`,
   'field.ballOffset': 'Centre → ball (+ ball side)',
   'field.tiltMax': (p) => `Most this thickness allows: ${p.pitch}° front / back · ${p.roll}° side${p.thin === 2 ? ' — a thicker plate allows more.' : p.thin ? ' — for more, choose "Other mat (enter size)" and make it thicker.' : ''}`,
   // app tools
@@ -368,9 +368,9 @@ export const en: Messages = {
   'issue.beam-enclosure': 'Beam vs enclosure',
 };
 
-/** surface → ceiling: one value, or over a tilted measuring area its range (and the value at the ball) */
+/** surface → ceiling; on a tilted plate it is measured under the sensor, with the value at the ball */
 function surfaceEn(p: Record<string, unknown>, f: { len: (m: number) => string }): string {
-  return p.spanLo !== undefined
-    ? `${f.len(Number(p.spanLo))}–${f.len(Number(p.spanHi))} over the tilted measuring area (${f.len(Number(p.surface))} at the ball)`
+  return p.atBall !== undefined
+    ? `${f.len(Number(p.surface))} (tilted plate, measured under the sensor; ${f.len(Number(p.atBall))} at the ball)`
     : f.len(Number(p.surface));
 }
