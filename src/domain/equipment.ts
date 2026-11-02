@@ -127,7 +127,8 @@ export function resolveEquipment(state: PlannerStateV1): Equipment {
     const h = m ? inToM(m.hIn) : state.mat.heightM;
     // Offset mats: the hitting area sits toward the ball side; the golfer stands on the larger part.
     const side = state.handedness === 'right' ? 1 : -1;
-    const shift = m?.hitting === 'offset' ? -side * 0.2 * w : 0;
+    // Custom mats / swing plates: the ball sits ballOffsetM from the centre toward the ball side.
+    const shift = m ? (m.hitting === 'offset' ? -side * 0.2 * w : 0) : -side * state.mat.ballOffsetM;
     mat = {
       model: m, widthM: w, depthM: d, heightM: h, centerX: state.tee.xM + shift, centerZ: state.tee.zM,
       insert: m ? { widthM: inToM(12), depthM: inToM(30) } : null,

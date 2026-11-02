@@ -130,6 +130,7 @@ export function InputsPanel() {
                 <LengthField label={t('field.matW')} valueM={s.mat.widthM} rangeM={LIMITS.matSideM} units={u} onChange={(widthM) => a.setMat({ widthM })} />
                 <LengthField label={t('field.matD')} valueM={s.mat.depthM} rangeM={LIMITS.matSideM} units={u} onChange={(depthM) => a.setMat({ depthM })} />
                 <LengthField label={t('field.matH')} valueM={s.mat.heightM} rangeM={LIMITS.matHeightM} units={u} stepM={0.005} onChange={(heightM) => a.setMat({ heightM })} />
+                <LengthField label={t('field.ballOffset')} valueM={s.mat.ballOffsetM} rangeM={[-Math.min(LIMITS.matBallOffsetM[1], s.mat.widthM / 2 - 0.1), Math.min(LIMITS.matBallOffsetM[1], s.mat.widthM / 2 - 0.1)]} units={u} stepM={0.01} onChange={(ballOffsetM) => a.setMat({ ballOffsetM })} />
               </div>
             )}
             <PlateTilt />
@@ -298,6 +299,8 @@ function PlateTilt() {
     for (let k = 1; k <= Math.abs(want); k++) if (ok(s * k)) v = s * k; else break;
     return v;
   };
+  const surfaceNow = computeLayout(state, PRODUCTS[state.product]).hittingSurfaceY;
+  const surfaceLevel = computeLayout({ ...state, mat: { ...mat, pitchDeg: 0, rollDeg: 0 } }, PRODUCTS[state.product]).hittingSurfaceY;
   const maxP = clampTo(15, (v) => fits(v, mat.rollDeg));
   const maxR = clampTo(15, (v) => fits(mat.pitchDeg, v));
   return (
@@ -316,6 +319,7 @@ function PlateTilt() {
             <NumberField label={t('field.pitch')} value={mat.pitchDeg} range={LIMITS.tiltDeg} step={1} unit="°" onChange={(v) => setMat({ pitchDeg: clampTo(Math.round(v), (x) => fits(x, mat.rollDeg)) })} />
             <NumberField label={t('field.roll')} value={mat.rollDeg} range={LIMITS.tiltDeg} step={1} unit="°" onChange={(v) => setMat({ rollDeg: clampTo(Math.round(v), (x) => fits(mat.pitchDeg, x)) })} />
           </div>
+          {(mat.pitchDeg !== 0 || mat.rollDeg !== 0) && <p className="note">{t('field.tiltSurface', { now: surfaceNow, base: surfaceLevel, onAxis: Math.abs(surfaceNow - surfaceLevel) < 0.0005 ? 1 : 0 })}</p>}
           <p className="note note--muted">{t('field.tiltMax', { pitch: maxP, roll: maxR, thin: maxP < 5 || maxR < 5 ? (mat.model === 'custom' ? 2 : 1) : 0 })}</p>
           <p className="note note--muted">{t('field.tiltNote')}</p>
         </>

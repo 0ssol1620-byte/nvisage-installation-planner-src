@@ -1,7 +1,8 @@
 /**
  * 3D swing plate: the body stands on the floor and only its top (the hitting surface) tilts, about the
- * ball. The hitting surface height at the ball stays as entered; a corner of the top can not go lower than
- * PLATE_MIN_EDGE_M above the floor (owner feedback 2026-11-02: the plate must not sink into the floor).
+ * centre of the plate. The entered thickness is the height at the centre; the ball, off the centre toward
+ * the ball side, rises or falls with the side slope, and with it the hitting surface → sensor height
+ * (owner feedback 2026-11-02). A corner of the top can not go lower than PLATE_MIN_EDGE_M above the floor.
  */
 import type { Vec3 } from './layout';
 import type { GolferFrame } from './swing';
@@ -23,7 +24,13 @@ export type PlateTop = {
   lowAt: Vec3;
 };
 
-/** Tilted top of a plate centred at (cx, cz), w × d, whose surface at the ball (tx, surfaceY, tz) is fixed. */
+/** Height of the tilted top at (x, z): the plane through the plate centre (cx, h, cz) tilted by the frame. */
+export function surfaceHeightAt(x: number, z: number, cx: number, cz: number, h: number, f: GolferFrame): number {
+  const n = tiltOffset([0, 1, 0], f);
+  return h - (n[0] * (x - cx) + n[2] * (z - cz)) / n[1];
+}
+
+/** Tilted top of a plate centred at (cx, cz), w × d, through the hitting surface point at the ball (tx, surfaceY, tz). */
 export function plateTop(cx: number, cz: number, w: number, d: number, tee: Vec3, f: GolferFrame): PlateTop {
   const [tx, ty, tz] = tee;
   const pts = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([sx, sz]) => {

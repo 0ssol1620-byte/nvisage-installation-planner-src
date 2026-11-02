@@ -10,7 +10,7 @@
  * Sensor placement follows the official manual drawings (status MANUAL). Golfer/club and projector
  * geometry are estimates and are labelled as such wherever they are shown.
  */
-import { plateTop } from './plate';
+import { plateTop, surfaceHeightAt } from './plate';
 import type { PlateTop } from './plate';
 import type { DatumStatus, OverheadSpec, PortableSpec, ProductSpec } from '../data/specs/products';
 import { isOverhead } from '../data/specs/products';
@@ -114,7 +114,12 @@ export function computeLayout(state: PlannerStateV1, spec: ProductSpec): Layout 
   const { widthM: W, depthM: D, heightM: H } = state.room;
   const eq = resolveEquipment(state);
   const m = eq.mat;
-  const hittingSurfaceY = m ? m.heightM : 0;
+  // a tilted 3D swing plate pivots about its centre: the surface at the ball follows the slope
+  const tilt = { pitchDeg: m ? state.mat.pitchDeg : 0, rollDeg: m ? state.mat.rollDeg : 0 };
+  const hittingSurfaceY = !m ? 0
+    : tilt.pitchDeg || tilt.rollDeg
+      ? surfaceHeightAt(state.tee.xM, state.tee.zM, m.centerX, m.centerZ, m.heightM, { origin: [0, 0, 0], handed: state.handedness, ...tilt })
+      : m.heightM;
   const ball: Vec3 = [state.tee.xM, hittingSurfaceY + GOLF_BALL_DIAMETER_M / 2, state.tee.zM];
   const sc = eq.screen;
   const enc = eq.enclosure;
@@ -139,7 +144,7 @@ export function computeLayout(state: PlannerStateV1, spec: ProductSpec): Layout 
   }
   const frame: GolferFrame = {
     origin: [state.tee.xM, hittingSurfaceY, state.tee.zM], handed: state.handedness,
-    pitchDeg: m ? state.mat.pitchDeg : 0, rollDeg: m ? state.mat.rollDeg : 0,
+    ...tilt,
   };
   const samples = swingSamples(state.golfer.heightM, state.golfer.club, frame);
   const top = swingTopY(samples);

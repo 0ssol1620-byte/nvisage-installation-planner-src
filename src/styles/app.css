@@ -112,7 +112,7 @@ button { cursor: pointer; }
 .zone-designer { margin-top: 4px; }
 .zone-fieldset { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px 0; margin: 0 0 10px; }
 .zone-fieldset legend { font-size: 12px; color: var(--text-2); padding: 0 4px; }
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; align-items: end; }
 .grid-2 .field__control { grid-template-columns: 30px 1fr auto 30px; }
 
 /* ------------------------------------------------------------------ spec card */

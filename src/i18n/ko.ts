@@ -301,7 +301,7 @@ export const ko: Messages = {
   'check.projectorImage.spill': (p, f) => `투사 화면(${f.len(n(p.w))} × ${f.len(n(p.h))})의 ${p.spill}%가 스크린 밖으로 나가, 게임 화면 가장자리가 잘리고 벽·인클로저에 비칩니다. 프로젝터를 스크린에 가깝게 두거나 줌을 줄이세요.`,
   'check.projectorImage.fail': '투사 화면이 스크린에 닿지 않습니다. 프로젝터 위치를 확인하세요.',
   'check.plateFloor.pass': (p, f) => `기울인 스윙플레이트의 가장 낮은 모서리가 바닥에서 ${f.len(n(p.low))} 위에 있습니다.`,
-  'check.plateFloor.fail': (p, f) => `이 기울기에서는 스윙플레이트 윗면 모서리가 바닥 아래로 내려갑니다(가장 낮은 곳 ${f.len(n(p.low))}). 공 위치 두께를 ${f.len(n(p.need))} 이상으로 하거나 기울기를 줄이세요.`,
+  'check.plateFloor.fail': (p, f) => `이 기울기에서는 스윙플레이트 윗면 모서리가 바닥 아래로 내려갑니다(가장 낮은 곳 ${f.len(n(p.low))}). 플레이트 두께를 ${f.len(n(p.need))} 이상으로 하거나 기울기를 줄이세요.`,
   'issue.plate-floor': '플레이트 두께 부족',
   'check.surfaceTilt.notVerified': (p) => `스윙플레이트 기울기 앞뒤 ${p.pitch}°, 좌우 ${p.roll}°: ${p.product} 매뉴얼에는 기울어진 타석에서의 측정 조건이 나와 있지 않습니다. 설치 전에 제조사에 확인하세요.`,
   // projector placement
@@ -317,7 +317,11 @@ export const ko: Messages = {
   'field.plateTilt': '3D 스윙플레이트(기울기)',
   'field.pitch': '앞뒤 경사',
   'field.roll': '좌우 경사',
-  'field.tiltNote': '앞뒤 +: 목표 방향이 높은 오르막 · 좌우 +: 공이 발보다 높음. 플레이트 바닥은 바닥면에 놓이고 윗면만 공 위치를 기준으로 기울어지며, 골퍼와 스윙 궤적도 함께 기울어집니다(추정).',
+  'field.tiltNote': '앞뒤 +: 목표 방향이 높은 오르막 · 좌우 +: 공이 발보다 높음. 플레이트 바닥은 바닥면에 놓이고 윗면이 플레이트 중앙을 축으로 기울어집니다(두께 = 중앙 높이). 공 위치 높이가 바뀌면 타석→천장(센서) 높이도 함께 바뀌고, 골퍼와 스윙 궤적도 함께 기울어집니다(추정).',
+  'field.tiltSurface': (p, f) => p.onAxis
+    ? `공이 기울기 축(플레이트 중앙) 위에 있어 공 위치 타석 높이는 ${f.len(n(p.now))} 그대로이고, 발 쪽만 오르내립니다. 공이 중앙에서 떨어져 있으면 "중앙 → 공"에 거리를 입력하세요.`
+    : `공 위치 타석 높이 ${f.len(n(p.now))} (수평일 때 ${f.len(n(p.base))}, ${Number(p.now) >= Number(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}) — 타석→천장(센서) 높이도 그만큼 ${Number(p.now) >= Number(p.base) ? '줄어듭니다' : '늘어납니다'}.`,
+  'field.ballOffset': '중앙 → 공 (+ 공 쪽)',
   'field.tiltMax': (p) => `현재 두께로 가능한 최대: 앞뒤 ${p.pitch}° · 좌우 ${p.roll}°${p.thin === 2 ? ' — 두께를 늘리면 더 기울일 수 있습니다.' : p.thin ? ' — 더 기울이려면 매트를 "기타 매트(크기 직접 입력)"로 바꾸고 두께를 늘리세요.' : ''}`,
   // app tools
   'app.fullscreen': '전체 화면',

@@ -301,7 +301,7 @@ export const en: Messages = {
   'check.projectorImage.spill': (p, f) => `${p.spill}% of the projected image (${f.len(n(p.w))} × ${f.len(n(p.h))}) falls outside the screen: the edges of the game picture are cut off and land on the walls / enclosure. Move the projector closer or zoom in.`,
   'check.projectorImage.fail': 'The projected image misses the screen. Check the projector position.',
   'check.plateFloor.pass': (p, f) => `The lowest corner of the tilted swing plate is ${f.len(n(p.low))} above the floor.`,
-  'check.plateFloor.fail': (p, f) => `At this tilt a corner of the swing plate top goes below the floor (lowest point ${f.len(n(p.low))}). Make the plate at least ${f.len(n(p.need))} thick at the ball or reduce the tilt.`,
+  'check.plateFloor.fail': (p, f) => `At this tilt a corner of the swing plate top goes below the floor (lowest point ${f.len(n(p.low))}). Make the plate at least ${f.len(n(p.need))} thick or reduce the tilt.`,
   'issue.plate-floor': 'Plate too thin',
   'check.surfaceTilt.notVerified': (p) => `Swing plate tilted ${p.pitch}° front/back and ${p.roll}° side to side: the ${p.product} manual does not state measuring conditions on a tilted hitting surface. Check with the manufacturer before installing.`,
   // projector placement
@@ -317,7 +317,11 @@ export const en: Messages = {
   'field.plateTilt': '3D swing plate (tilt)',
   'field.pitch': 'Front / back slope',
   'field.roll': 'Side slope',
-  'field.tiltNote': 'Front / back +: uphill toward the target · side +: ball above the feet. The plate body stands on the floor and only its top tilts about the ball; the golfer and the swing path tilt with it (estimate).',
+  'field.tiltNote': 'Front / back +: uphill toward the target · side +: ball above the feet. The plate body stands on the floor and its top tilts about the plate centre (thickness = height at the centre). When the ball rises or falls, the hitting surface → ceiling (sensor) height changes with it; the golfer and the swing path tilt too (estimate).',
+  'field.tiltSurface': (p, f) => p.onAxis
+    ? `The ball is on the tilt axis (plate centre), so the hitting surface at the ball stays ${f.len(n(p.now))} and only the feet rise or fall. If the ball sits off the centre, enter the distance in "Centre → ball".`
+    : `Hitting surface at the ball ${f.len(n(p.now))} (level: ${f.len(n(p.base))}, ${Number(p.now) >= Number(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}) — the hitting surface → ceiling (sensor) height ${Number(p.now) >= Number(p.base) ? 'drops' : 'grows'} by the same amount.`,
+  'field.ballOffset': 'Centre → ball (+ ball side)',
   'field.tiltMax': (p) => `Most this thickness allows: ${p.pitch}° front / back · ${p.roll}° side${p.thin === 2 ? ' — a thicker plate allows more.' : p.thin ? ' — for more, choose "Other mat (enter size)" and make it thicker.' : ''}`,
   // app tools
   'app.fullscreen': 'Full screen',

@@ -395,8 +395,8 @@ function swingChecks(state: PlannerStateV1, spec: ProductSpec, L: Layout): Domai
     out.push({
       id: 'plate-floor', category: 'hitting_area', status: ok ? 'PASS' : 'FAIL',
       messageKey: ok ? 'check.plateFloor.pass' : 'check.plateFloor.fail',
-      // thickness at the ball that keeps the lowest corner PLATE_MIN_EDGE_M above the floor
-      params: { low: pt.lowM, need: L.hittingSurfaceY - pt.lowM + PLATE_MIN_EDGE_M, min: PLATE_MIN_EDGE_M },
+      // plate thickness (at its centre) that keeps the lowest corner PLATE_MIN_EDGE_M above the floor
+      params: { low: pt.lowM, need: (L.equipment.mat?.heightM ?? 0) - pt.lowM + PLATE_MIN_EDGE_M, min: PLATE_MIN_EDGE_M },
       value: pt.lowM, confidence: 'geometric', at: ok ? undefined : pt.lowAt,
     });
   }
