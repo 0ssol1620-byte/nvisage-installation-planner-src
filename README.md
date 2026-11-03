@@ -2,7 +2,7 @@
 
 Planner described in [`docs/MASTER_BLUEPRINT.md`](docs/MASTER_BLUEPRINT.md). Release status: [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
 
-**Live preview:** GitHub Pages, served from the `gh-pages` branch. Publish with `npm run deploy` (build + gates, then pushes `dist/`) — DL-31. Not indexed by search engines until the official launch.
+**Live preview:** GitHub Pages, served from the `gh-pages` branch of the public site repository `0ssol1620-byte/nvisage-installation-planner`, which holds only the built site. This source repository (`nvisage-installation-planner-src`) is private. Publish with `npm run deploy` (build + gates, then pushes `dist/` as one commit) — DL-31, DL-46. Not indexed by search engines until the official launch.
 
 ## Run
 ```bash

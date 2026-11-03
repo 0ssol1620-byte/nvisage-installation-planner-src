@@ -75,6 +75,8 @@ export const en: Messages = {
   'verdict.conditionsNotMet': 'Some requirements are not met',
   'verdict.preliminary': 'Fits with cautions — review the highlighted items',
   'verdict.withinChecked': 'All checked requirements are met',
+  'legal.trademarks': 'Third-party product names and trademarks (BenQ, LG ProBeam, HotShot and others) belong to their owners and are shown only to help plan the layout; they do not imply affiliation or endorsement.',
+  'legal.licenses': 'Open-source licences',
   'verdict.disclaimer': 'Results help you plan your space; they are not an installation approval or a safety certification. Confirm measurements on site and follow the installation guide supplied with your product.',
   'cat.room': 'Room',
   'cat.sensor': 'Sensor installation',

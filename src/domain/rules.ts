@@ -48,7 +48,10 @@ const PROJECTOR_CITES: Record<string, Citation> = {
   'benq-ak700st': CARLS_CITES.throwAk, 'benq-ah700st': CARLS_CITES.throwAh, 'lg-bu53rg': CARLS_CITES.throwLg,
 };
 
-/** Clearance bands for the swing model (blueprint §9.4): < 0 contact, < 15 cm tight. */
+/**
+ * Clearance bands for the swing model (blueprint §9.4): < 0 contact, < 15 cm tight. The 15 cm band is the
+ * planner's own margin for the estimated swing (body-ratio and club-length tolerance), not a third-party figure.
+ */
 export const SWING_CAUTION_M = 0.15;
 
 export type DomainStatus = 'PASS' | 'CAUTION' | 'FAIL' | 'NOT_VERIFIED' | 'NOT_EVALUATED';

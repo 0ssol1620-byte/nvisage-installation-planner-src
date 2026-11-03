@@ -75,6 +75,8 @@ export const ko: Messages = {
   'verdict.conditionsNotMet': '충족하지 않는 설치 조건이 있습니다',
   'verdict.preliminary': '설치 가능하나 주의 항목이 있습니다 — 표시된 항목을 확인하세요',
   'verdict.withinChecked': '검토한 설치 조건을 모두 충족합니다',
+  'legal.trademarks': 'BenQ, LG ProBeam, HotShot 등 타사 제품명과 상표는 각 소유자의 것이며, 배치 계획을 돕기 위해 표시할 뿐 제휴나 보증을 뜻하지 않습니다.',
+  'legal.licenses': '오픈소스 라이선스',
   'verdict.disclaimer': '검토 결과는 공간 계획을 돕기 위한 것이며 설치 승인이나 안전 인증이 아닙니다. 설치 전 현장 치수를 확인하고 제품과 함께 제공되는 설치 가이드를 따르세요.',
   'cat.room': '방',
   'cat.sensor': '센서 설치',

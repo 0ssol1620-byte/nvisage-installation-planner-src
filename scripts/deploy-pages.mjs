@@ -1,4 +1,6 @@
-// Publish dist/ to the gh-pages branch of `origin` (GitHub Pages, "Deploy from a branch").
+// Publish dist/ to the gh-pages branch of the public site repository (GitHub Pages, "Deploy from a branch").
+// DL-46: the source repository (`origin`) is private; the public repository holds only the built site,
+// pushed as a single commit each time, so no source, docs or history are published.
 // Usage: npm run deploy   — runs the full build (type check + private-asset gate) first.
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,7 +13,7 @@ const run = (cmd, args, cwd = root) => execFileSync(cmd, args, { cwd, stdio: 'in
 const out = (cmd, args) => execFileSync(cmd, args, { cwd: root }).toString().trim();
 
 run('npm', ['run', 'build']);
-const remote = out('git', ['remote', 'get-url', 'origin']);
+const remote = 'https://github.com/0ssol1620-byte/nvisage-installation-planner.git';
 const rev = out('git', ['rev-parse', '--short', 'HEAD']);
 const dir = mkdtempSync(join(tmpdir(), 'nvisage-pages-'));
 try {

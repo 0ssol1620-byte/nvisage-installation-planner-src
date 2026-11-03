@@ -42,6 +42,14 @@ const walk = (dir) => {
   }
 };
 walk(dist);
+// DL-46: licence notices for bundled open-source code, fonts and the Rocketbox golfer must ship
+const noticesFile = join(dist, 'THIRD_PARTY_NOTICES.txt');
+try {
+  const notices = readFileSync(noticesFile, 'utf8');
+  for (const needle of ['react ', 'three ', 'Rocketbox', 'pretendard', 'SIL Open Font License']) if (!notices.includes(needle)) problems.push(`THIRD_PARTY_NOTICES.txt is missing "${needle.trim()}"`);
+} catch {
+  problems.push('THIRD_PARTY_NOTICES.txt missing from dist/');
+}
 if (problems.length) {
   console.error('✗ private-asset gate FAILED:\n  ' + problems.join('\n  '));
   process.exit(1);
