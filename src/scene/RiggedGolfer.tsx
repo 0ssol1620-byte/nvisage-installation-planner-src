@@ -8,8 +8,8 @@
  * All maths happens in the "pose space" of the swing model (metres, right-handed golfer facing +X, target −Z);
  * the parent group mirrors it for left-handers.
  */
-import { useGLTF } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
+import { useGLTF, useTexture } from '@react-three/drei';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -57,20 +57,23 @@ function ik(root: THREE.Vector3, target: THREE.Vector3, l1: number, l2: number, 
   return root.clone().addScaledVector(dir, a).addScaledVector(p, h);
 }
 
+const TEXTURE_URLS = [bodyColorUrl, bodyNormalUrl, headColorUrl, headNormalUrl, opacityUrl];
+
+/**
+ * Textures suspend like the GLB, so the figure only replaces the mannequin once it can be drawn complete
+ * (frameloop "demand": a texture that arrived later would leave the figure black until the next redraw).
+ */
 function useFigureMaterials() {
+  const [bodyC, bodyN, headC, headN, opacity] = useTexture(TEXTURE_URLS);
   return useMemo(() => {
-    const load = (url: string, color: boolean) => {
-      const t = new THREE.TextureLoader().load(url);
-      if (color) t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 4;
-      return t;
-    };
+    for (const t of [bodyC, headC, opacity]) t!.colorSpace = THREE.SRGBColorSpace;
+    for (const t of [bodyC, bodyN, headC, headN, opacity]) { t!.anisotropy = 4; t!.needsUpdate = true; }
     return {
-      m003_body: new THREE.MeshStandardMaterial({ map: load(bodyColorUrl, true), normalMap: load(bodyNormalUrl, false), roughness: 0.82, metalness: 0 }),
-      m003_head: new THREE.MeshStandardMaterial({ map: load(headColorUrl, true), normalMap: load(headNormalUrl, false), roughness: 0.62, metalness: 0 }),
-      m003_opacity: new THREE.MeshStandardMaterial({ map: load(opacityUrl, true), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.75, metalness: 0 }),
+      m003_body: new THREE.MeshStandardMaterial({ map: bodyC, normalMap: bodyN, roughness: 0.82, metalness: 0 }),
+      m003_head: new THREE.MeshStandardMaterial({ map: headC, normalMap: headN, roughness: 0.62, metalness: 0 }),
+      m003_opacity: new THREE.MeshStandardMaterial({ map: opacity, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.75, metalness: 0 }),
     } as Record<string, THREE.MeshStandardMaterial>;
-  }, []);
+  }, [bodyC, bodyN, headC, headN, opacity]);
 }
 
 type Rest = {
@@ -86,6 +89,7 @@ type Rest = {
 export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club: ClubId; onReady?: () => void }) {
   const gltf = useGLTF(golferUrl);
   const mats = useFigureMaterials();
+  const invalidate = useThree((st) => st.invalidate);
   const space = useRef<THREE.Group>(null);
   const lastKey = useRef('');
 
@@ -294,7 +298,8 @@ export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club
     lastKey.current = '';
     rest.current = null;
     onReady?.();
-  }, [root, onReady]);
+    invalidate();
+  }, [root, onReady, invalidate]);
 
   useFrame(() => {
     if (!space.current) return;
@@ -327,3 +332,4 @@ function toe0Scale(rest: THREE.Vector3, target: THREE.Vector3): number {
 }
 
 useGLTF.preload(golferUrl);
+useTexture.preload(TEXTURE_URLS);
