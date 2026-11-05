@@ -30,7 +30,7 @@ export type PlannerStateV1 = {
    * 3D swing plate tilt about the ball (degrees): pitch + = uphill (target side higher),
    * roll + = ball above the feet.
    */
-  mat: { enabled: boolean; model: string; widthM: number; depthM: number; heightM: number; pitchDeg: number; rollDeg: number; /** custom mat / swing plate: ball → plate centre, + toward the ball side */ ballOffsetM: number };
+  mat: { enabled: boolean; model: string; widthM: number; depthM: number; heightM: number; pitchDeg: number; rollDeg: number; /** custom mat / swing plate: tee hole from the plate centre, side (+ away from the golfer) */ ballOffsetM: number; /** tee hole from the plate centre, front/back (+ toward the screen) */ teeForwardM: number };
   /** Overhead only: gap between the ceiling and the sensor's mount plane (0 = flush bracket). */
   sensor: { mountDropM: number };
   /**
@@ -75,6 +75,7 @@ export const LIMITS = {
   projectorLensYM: [0.3, 6],
   tiltDeg: [-15, 15],
   matBallOffsetM: [-1.2, 1.2],
+  matTeeForwardM: [-1.2, 1.2],
 } as const;
 
 /** Starting setup: Carl's DIY 9 x 12 enclosure, HotShot 4 x 9 mat, BenQ AK700ST, tee 10 ft from the screen. */
@@ -87,7 +88,7 @@ export function defaultState(product: ProductId = 'N1'): PlannerStateV1 {
     product,
     handedness: 'right',
     tee: { xM: 0, zM: 3.353 },
-    mat: { enabled: true, model: 'hotshot-4x9', widthM: 2.743, depthM: 1.219, heightM: 0.044, pitchDeg: 0, rollDeg: 0, ballOffsetM: 0 },
+    mat: { enabled: true, model: 'hotshot-4x9', widthM: 2.743, depthM: 1.219, heightM: 0.044, pitchDeg: 0, rollDeg: 0, ballOffsetM: 0, teeForwardM: 0 },
     sensor: { mountDropM: 0 },
     screen: { enabled: true, setbackM: 0.305, widthM: 3.2, heightM: 2.0, bottomM: 0.2 },
     enclosure: { model: 'DIY-9 x 12', depthIn: 59.125, material: 'premium' },
@@ -131,6 +132,7 @@ export function validateState(s: PlannerStateV1): FieldError[] {
     validateNumber('mat.pitchDeg', s.mat.pitchDeg, LIMITS.tiltDeg),
     validateNumber('mat.rollDeg', s.mat.rollDeg, LIMITS.tiltDeg),
     validateNumber('mat.ballOffsetM', s.mat.ballOffsetM, LIMITS.matBallOffsetM),
+    validateNumber('mat.teeForwardM', s.mat.teeForwardM, LIMITS.matTeeForwardM),
     validateNumber('projector.distanceM', s.projector.distanceM, LIMITS.projectorDistanceM),
     validateNumber('projector.xM', s.projector.xM, LIMITS.projectorXM),
     validateNumber('projector.lensYM', s.projector.lensYM, LIMITS.projectorLensYM),
@@ -184,7 +186,7 @@ export function serializeState(s: PlannerStateV1): string {
     g: [s.golfer.heightM, CLUB_ORDER.indexOf(s.golfer.club)],
     j: [s.projector.model, s.projector.throwRatio],
     jp: [s.projector.placement === 'manual' ? 1 : 0, s.projector.distanceM, s.projector.xM, s.projector.lensYM],
-    mt: [s.mat.pitchDeg, s.mat.rollDeg, s.mat.ballOffsetM],
+    mt: [s.mat.pitchDeg, s.mat.rollDeg, s.mat.ballOffsetM, s.mat.teeForwardM],
   };
   return SHARE_PREFIX + toBase64Url(JSON.stringify(payload));
 }
@@ -230,11 +232,12 @@ export function parseSharedState(token: string | null | undefined): ParseResult 
     const m = arr(p.m, 5);
     s.mat = { ...s.mat, enabled: m[0] === 1, widthM: num(m[1]), depthM: num(m[2]), heightM: num(m[3]), model: String(m[4]) };
     if (p.mt !== undefined) {
-      // [pitch, roll] (DL-41) or [pitch, roll, ball offset] (DL-43)
-      const mt = Array.isArray(p.mt) && p.mt.length === 3 ? p.mt : arr(p.mt, 2);
+      // [pitch, roll] (DL-41), + tee hole side (DL-43), + tee hole front/back (DL-48)
+      const mt = Array.isArray(p.mt) && (p.mt.length === 3 || p.mt.length === 4) ? p.mt : arr(p.mt, 2);
       s.mat.pitchDeg = Math.round(Number(mt[0]) * 10) / 10;
       s.mat.rollDeg = Math.round(Number(mt[1]) * 10) / 10;
-      if (mt.length === 3) s.mat.ballOffsetM = num(mt[2]);
+      if (mt.length >= 3) s.mat.ballOffsetM = num(mt[2]);
+      if (mt.length === 4) s.mat.teeForwardM = num(mt[3]);
     }
     s.sensor = { mountDropM: num(p.d) };
     const sc = arr(p.s, 5);

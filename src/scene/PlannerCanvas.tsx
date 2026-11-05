@@ -7,6 +7,7 @@ import type { CameraPreset, PlannerStateV1 } from '../domain/schema';
 import { RoomModel } from './RoomModel';
 import { SensorModel } from './SensorModel';
 import { Dimension, LensReference, ZoneOverlays } from './Overlays';
+import { TeeHoleHandle } from './TeeHoleHandle';
 import { LabelProjector, type LabelAnchor } from './LabelProjector';
 import { SCENE } from './colors';
 import { Golfer } from './Golfer';
@@ -63,6 +64,7 @@ export function PlannerCanvas({ layout, state, dims, anchors, labelElements, res
       <SensorModel layout={layout} product={state.product} onModelKind={onModelKind} />
       <ProjectorShadowPass layout={layout} />
       <LensReference layout={layout} />
+      {L.mat && <TeeHoleHandle layout={layout} />}
       <ZoneOverlays layout={layout} showMax={L.maxArea} showFootprint={L.footprint} showConfig={L.configZones && layout.kind === 'overhead'} />
       {dims.map((d) => <Dimension key={d.id} dim={d} />)}
       <IssueMarkers checks={checks} />

@@ -321,10 +321,13 @@ export const en: Messages = {
   'field.roll': 'Side slope',
   'field.tiltNote': 'Front / back +: uphill toward the target · side +: ball above the feet. The plate body stands on the floor and its top tilts about the plate centre (thickness = height at the centre). When the ball rises or falls, the hitting surface → ceiling (sensor) height changes with it; the golfer and the swing path tilt too (estimate).',
   'field.tiltSurface': (p, f) => p.onAxis
-    ? `The ball is on the tilt axis (plate centre), so the hitting surface at the ball stays ${f.len(n(p.now))}. If the ball sits off the centre, enter the distance in "Centre → ball".`
+    ? `The ball is on the tilt axis (plate centre), so the hitting surface at the ball stays ${f.len(n(p.now))}. If the tee hole sits off the centre, enter the distance in "Tee hole, side".`
     : `Hitting surface at the ball ${f.len(n(p.now))} (level: ${f.len(n(p.base))}, ${Number(p.now) >= Number(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}).`,
   'field.tiltSensor': (p, f) => `Hitting surface → ceiling under the sensor ${f.len(n(p.now))} (level: ${f.len(n(p.base))}, ${n(p.now) >= n(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}) — the mount height check uses this value.`,
-  'field.ballOffset': 'Centre → ball (+ ball side)',
+  'field.teeHoleSide': 'Tee hole, side (+ away from the golfer)',
+  'field.teeHoleFwd': 'Tee hole, front/back (+ toward the screen)',
+  'field.teeHoleNote': 'Tee hole position from the plate centre. Changing it keeps the plate in place and moves the tee, the golfer and the sensor with the hole. You can also drag the tee hole (white ring) in the 3D view.',
+  'field.sensorAt': (p) => `Sensor (lens centre) position: ${p.fwd} toward the screen and ${p.side} to the side (+ away from the golfer) from the plate centre · ${p.front} from the screen wall, ${p.left} from the left wall (facing the screen).`,
   'field.tiltMax': (p) => `Most this thickness allows: ${p.pitch}° front / back · ${p.roll}° side${p.thin === 2 ? ' — a thicker plate allows more.' : p.thin ? ' — for more, choose "Other mat (enter size)" and make it thicker.' : ''}`,
   // app tools
   'app.fullscreen': 'Full screen',

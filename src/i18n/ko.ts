@@ -321,10 +321,13 @@ export const ko: Messages = {
   'field.roll': '좌우 경사',
   'field.tiltNote': '앞뒤 +: 목표 방향이 높은 오르막 · 좌우 +: 공이 발보다 높음. 플레이트 바닥은 바닥면에 놓이고 윗면이 플레이트 중앙을 축으로 기울어집니다(두께 = 중앙 높이). 공 위치 높이가 바뀌면 타석→천장(센서) 높이도 함께 바뀌고, 골퍼와 스윙 궤적도 함께 기울어집니다(추정).',
   'field.tiltSurface': (p, f) => p.onAxis
-    ? `공이 기울기 축(플레이트 중앙) 위에 있어 공 위치 타석 높이는 ${f.len(n(p.now))} 그대로입니다. 공이 중앙에서 떨어져 있으면 "중앙 → 공"에 거리를 입력하세요.`
+    ? `공이 기울기 축(플레이트 중앙) 위에 있어 공 위치 타석 높이는 ${f.len(n(p.now))} 그대로입니다. 티홀이 중앙에서 떨어져 있으면 "티홀 좌우"에 거리를 입력하세요.`
     : `공 위치 타석 높이 ${f.len(n(p.now))} (수평일 때 ${f.len(n(p.base))}, ${Number(p.now) >= Number(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}).`,
   'field.tiltSensor': (p, f) => `센서 바로 아래 타석→천장 ${f.len(n(p.now))} (수평일 때 ${f.len(n(p.base))}, ${n(p.now) >= n(p.base) ? '+' : '−'}${f.len(Math.abs(n(p.now) - n(p.base)))}) — 설치 높이 판정에 이 값을 씁니다.`,
-  'field.ballOffset': '중앙 → 공 (+ 공 쪽)',
+  'field.teeHoleSide': '티홀 좌우 (+ 골퍼 반대쪽)',
+  'field.teeHoleFwd': '티홀 앞뒤 (+ 스크린 쪽)',
+  'field.teeHoleNote': '플레이트 중앙 기준 티홀 위치입니다. 바꾸면 플레이트는 그대로 있고 티·골퍼·센서가 함께 옮겨집니다. 3D 화면에서 티홀(흰 링)을 끌어서 옮길 수도 있습니다.',
+  'field.sensorAt': (p) => `센서(렌즈 중심) 설치 위치: 플레이트 중앙에서 스크린 쪽 ${p.fwd}, 좌우 ${p.side}(+ 골퍼 반대쪽) · 스크린 벽에서 ${p.front}, 왼쪽 벽에서 ${p.left}(스크린을 바라볼 때).`,
   'field.tiltMax': (p) => `현재 두께로 가능한 최대: 앞뒤 ${p.pitch}° · 좌우 ${p.roll}°${p.thin === 2 ? ' — 두께를 늘리면 더 기울일 수 있습니다.' : p.thin ? ' — 더 기울이려면 매트를 "기타 매트(크기 직접 입력)"로 바꾸고 두께를 늘리세요.' : ''}`,
   // app tools
   'app.fullscreen': '전체 화면',

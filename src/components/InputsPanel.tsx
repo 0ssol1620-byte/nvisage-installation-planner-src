@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { PLATE_MIN_EDGE_M } from '../domain/plate';
 import { computeLayout } from '../domain/layout';
+import { teeHoleLimits } from '../domain/teeHole';
 import { PRODUCTS, PRODUCT_ORDER, isOverhead } from '../data/specs/products';
 import type { EnclosureFamily } from '../data/carls';
 import { ENCLOSURES, MATS, PROJECTORS, enclosureById, matById, projectorById } from '../data/carls';
@@ -130,9 +131,9 @@ export function InputsPanel() {
                 <LengthField label={t('field.matW')} valueM={s.mat.widthM} rangeM={LIMITS.matSideM} units={u} onChange={(widthM) => a.setMat({ widthM })} />
                 <LengthField label={t('field.matD')} valueM={s.mat.depthM} rangeM={LIMITS.matSideM} units={u} onChange={(depthM) => a.setMat({ depthM })} />
                 <LengthField label={t('field.matH')} valueM={s.mat.heightM} rangeM={LIMITS.matHeightM} units={u} stepM={0.005} onChange={(heightM) => a.setMat({ heightM })} />
-                <LengthField label={t('field.ballOffset')} valueM={s.mat.ballOffsetM} rangeM={[-Math.min(LIMITS.matBallOffsetM[1], s.mat.widthM / 2 - 0.1), Math.min(LIMITS.matBallOffsetM[1], s.mat.widthM / 2 - 0.1)]} units={u} stepM={0.01} onChange={(ballOffsetM) => a.setMat({ ballOffsetM })} />
               </div>
             )}
+            {!mat && <TeeHoleFields />}
             <PlateTilt />
           </>
         )}
@@ -281,6 +282,37 @@ function ManualProjector() {
 }
 
 /** 3D swing plate: tilt the hitting surface (and the golfer on it) about the ball. */
+/** Custom mat / swing plate: tee hole position on the plate and where that puts the sensor (DL-48). */
+function TeeHoleFields() {
+  const { t, fmt } = useT();
+  const state = usePlanner((st) => st.state);
+  const setTeeHole = usePlanner((st) => st.setTeeHole);
+  const u = state.displayUnits;
+  const lim = teeHoleLimits(state.mat.widthM, state.mat.depthM, { side: LIMITS.matBallOffsetM[1], fwd: LIMITS.matTeeForwardM[1] });
+  const L = computeLayout(state, PRODUCTS[state.product]);
+  const m = L.equipment.mat;
+  const signed = (v: number) => `${v > 0.0005 ? '+' : v < -0.0005 ? '−' : ''}${fmt.len(Math.abs(v))}`;
+  const side = state.handedness === 'right' ? 1 : -1;
+  const sensor = L.kind === 'overhead' && m
+    ? {
+        fwd: signed(m.centerZ - L.lensFloorPoint[2]),
+        side: signed(side * (L.lensFloorPoint[0] - m.centerX)),
+        front: fmt.len(L.lensFloorPoint[2] - L.room.bounds.minZ),
+        left: fmt.len(L.lensFloorPoint[0] - L.room.bounds.minX),
+      }
+    : null;
+  return (
+    <>
+      <div className="grid-2 grid-2--bottom">
+        <LengthField label={t('field.teeHoleSide')} valueM={state.mat.ballOffsetM} rangeM={[-lim.side, lim.side]} units={u} stepM={0.01} onChange={(ballOffsetM) => setTeeHole({ ballOffsetM })} />
+        <LengthField label={t('field.teeHoleFwd')} valueM={state.mat.teeForwardM} rangeM={[-lim.fwd, lim.fwd]} units={u} stepM={0.01} onChange={(teeForwardM) => setTeeHole({ teeForwardM })} />
+      </div>
+      <p className="note note--muted">{t('field.teeHoleNote')}</p>
+      {sensor && <p className="note">{t('field.sensorAt', sensor)}</p>}
+    </>
+  );
+}
+
 function PlateTilt() {
   const { t } = useT();
   const mat = usePlanner((st) => st.state.mat);

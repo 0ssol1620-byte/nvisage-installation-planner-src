@@ -5,6 +5,7 @@ import { defaultState, parseSharedState, serializeState } from '../domain/schema
 import type { DisplayUnits } from '../domain/units';
 import type { ZoneRect } from '../domain/zone-geometry';
 import { fitToRoom, selectEnclosure, selectMat, selectProjector } from '../domain/packages';
+import { withTeeHole, type TeeHole } from '../domain/teeHole';
 
 export type ShareNotice = 'loaded' | 'invalid' | null;
 
@@ -14,6 +15,8 @@ type Actions = {
   setHandedness: (h: Handedness) => void;
   setTee: (patch: Partial<PlannerStateV1['tee']>) => void;
   setMat: (patch: Partial<PlannerStateV1['mat']>) => void;
+  /** custom mat / swing plate: move the tee hole on the plate (the plate stays, the tee follows) */
+  setTeeHole: (patch: Partial<TeeHole>) => void;
   setScreen: (patch: Partial<PlannerStateV1['screen']>) => void;
   setGolfer: (patch: Partial<PlannerStateV1['golfer']>) => void;
   setProjector: (patch: Partial<PlannerStateV1['projector']>) => void;
@@ -118,6 +121,7 @@ export const usePlanner = create<Store>((set) => {
     setHandedness: (handedness) => update((s) => ({ ...s, handedness })),
     setTee: (patch) => update((s) => ({ ...s, tee: { ...s.tee, ...patch } })),
     setMat: (patch) => update((s) => ({ ...s, mat: { ...s.mat, ...patch } })),
+    setTeeHole: (patch) => update((s) => withTeeHole(s, patch)),
     setScreen: (patch) => update((s) => ({ ...s, screen: { ...s.screen, ...patch } })),
     setGolfer: (patch) => update((s) => ({ ...s, golfer: { ...s.golfer, ...patch } })),
     setProjector: (patch) => update((s) => ({ ...s, projector: { ...s.projector, ...patch } })),

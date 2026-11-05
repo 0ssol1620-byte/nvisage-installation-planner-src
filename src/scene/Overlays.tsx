@@ -61,10 +61,13 @@ export function LensReference({ layout }: { layout: Layout }) {
         <ringGeometry args={[0.025, 0.035, 32]} />
         <meshBasicMaterial color={SCENE.brand} depthTest={false} />
       </mesh>
-      <mesh position={[layout.ball[0], layout.hittingSurfaceY + LIFT, layout.ball[2]]} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[0.04, 0.05, 40]} />
-        <meshBasicMaterial color="#FFFFFF" transparent opacity={0.8} />
-      </mesh>
+      {/* custom plates draw the tee hole as a draggable ring (TeeHoleHandle) */}
+      {layout.equipment.mat?.model !== null && (
+        <mesh position={[layout.ball[0], layout.hittingSurfaceY + LIFT, layout.ball[2]]} rotation-x={-Math.PI / 2}>
+          <ringGeometry args={[0.04, 0.05, 40]} />
+          <meshBasicMaterial color="#FFFFFF" transparent opacity={0.8} />
+        </mesh>
+      )}
     </group>
   );
 }
