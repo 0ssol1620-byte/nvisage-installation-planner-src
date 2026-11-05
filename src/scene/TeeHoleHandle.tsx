@@ -71,8 +71,12 @@ export function TeeHoleHandle({ layout }: { layout: Layout }) {
   return (
     <group position={[bx, by + 0.008, bz]}>
       <mesh rotation-x={-Math.PI / 2} renderOrder={7}>
-        <ringGeometry args={[0.04, hot ? 0.065 : 0.05, 40]} />
-        <meshBasicMaterial color={hot ? SCENE.brand : '#FFFFFF'} transparent opacity={0.9} depthTest={false} />
+        <ringGeometry args={[0.05, hot ? 0.085 : 0.075, 48]} />
+        <meshBasicMaterial color={hot ? SCENE.brand : '#FFFFFF'} transparent opacity={0.95} depthTest={false} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} renderOrder={7}>
+        <circleGeometry args={[0.014, 20]} />
+        <meshBasicMaterial color={hot ? SCENE.brand : '#FFFFFF'} depthTest={false} />
       </mesh>
       {/* larger, invisible grab area */}
       <mesh
@@ -84,7 +88,7 @@ export function TeeHoleHandle({ layout }: { layout: Layout }) {
         onPointerOver={(e) => { e.stopPropagation(); setHot(true); if (!drag.current) gl.domElement.style.cursor = 'move'; }}
         onPointerOut={() => { setHot(false); if (!drag.current) gl.domElement.style.cursor = ''; }}
       >
-        <circleGeometry args={[0.13, 32]} />
+        <circleGeometry args={[0.15, 32]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
     </group>
