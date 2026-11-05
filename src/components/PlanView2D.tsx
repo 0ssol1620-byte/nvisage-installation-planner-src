@@ -95,7 +95,7 @@ export function PlanView2D({ layout }: { layout: Layout }) {
             {layout.kind === 'overhead' && (
               <>
                 <rect x={layout.sensorBody.center[2] - layout.sensorBody.size[2] / 2} y={layout.sensorBody.center[1] - layout.sensorBody.size[1] / 2} width={layout.sensorBody.size[2]} height={layout.sensorBody.size[1]} fill="#2A3032" stroke={SCENE.brand} strokeWidth={sw} />
-                <line x1={layout.lensFloorPoint[2]} x2={layout.lensFloorPoint[2]} y1={layout.hittingSurfaceY} y2={layout.mountHeightFromFloorM} stroke={SCENE.brand} strokeWidth={sw} strokeDasharray={`${sw * 4} ${sw * 3}`} />
+                <line x1={layout.lensFloorPoint[2]} x2={layout.lensFloorPoint[2]} y1={layout.lensFloorPoint[1]} y2={layout.mountHeightFromFloorM} stroke={SCENE.brand} strokeWidth={sw} strokeDasharray={`${sw * 4} ${sw * 3}`} />
               </>
             )}
             {layout.kind === 'portable' && (

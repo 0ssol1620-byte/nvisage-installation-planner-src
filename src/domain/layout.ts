@@ -282,8 +282,9 @@ function overheadLayout(state: PlannerStateV1, spec: OverheadSpec, base: LayoutB
     ? surfaceHeightAt(lensX, lensZ, m.centerX, m.centerZ, m.heightM, base.golfer.frame)
     : base.hittingSurfaceY;
   const dims = [...base.dimensions];
+  // drawn through the sensor centre (lens axis), straight down to the hitting surface under it
   dims.push({
-    id: 'mount-height', from: [lensX + body.size[0] / 2 + 0.08, underLensY, lensZ], to: [lensX + body.size[0] / 2 + 0.08, top, lensZ],
+    id: 'mount-height', from: [lensX, underLensY, lensZ], to: [lensX, top, lensZ],
     valueM: top - underLensY, kind: 'official', labelKey: 'dim.mountHeight',
   });
   dims.push({

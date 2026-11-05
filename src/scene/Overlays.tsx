@@ -51,14 +51,15 @@ export function Dimension({ dim }: { dim: DimensionLine }) {
 /** Vertical reference from the camera lens to the floor + a ring at the tee. */
 export function LensReference({ layout }: { layout: Layout }) {
   if (layout.kind !== 'overhead') return null;
-  const [x, , z] = layout.lensFloorPoint;
+  // the point straight under the lens, on the (possibly tilted) hitting surface
+  const [x, y, z] = layout.lensFloorPoint;
   const bottom = layout.sensorAnchor[1] - layout.sensorBody.size[1];
   return (
     <group>
-      <Line points={[[x, bottom, z], [x, layout.hittingSurfaceY + LIFT, z]]} color={SCENE.brand} lineWidth={1} dashed dashSize={0.06} gapSize={0.05} transparent opacity={0.7} />
-      <mesh position={[x, layout.hittingSurfaceY + LIFT, z]} rotation-x={-Math.PI / 2}>
+      <Line points={[[x, bottom, z], [x, y + LIFT, z]]} color={SCENE.brand} lineWidth={1} dashed dashSize={0.06} gapSize={0.05} transparent opacity={0.7} />
+      <mesh position={[x, y + LIFT, z]} rotation-x={-Math.PI / 2} renderOrder={6}>
         <ringGeometry args={[0.025, 0.035, 32]} />
-        <meshBasicMaterial color={SCENE.brand} />
+        <meshBasicMaterial color={SCENE.brand} depthTest={false} />
       </mesh>
       <mesh position={[layout.ball[0], layout.hittingSurfaceY + LIFT, layout.ball[2]]} rotation-x={-Math.PI / 2}>
         <ringGeometry args={[0.04, 0.05, 40]} />
