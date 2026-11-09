@@ -134,8 +134,9 @@ export function computeLayout(state: PlannerStateV1, spec: ProductSpec): Layout 
   if (pj && sc) {
     const z = sc.projectionZ + 0.004;
     const im = pj.image;
-    // The game fills the projector's whole 16:9 picture: what lands outside the screen is cut off (and
-    // lights the wall / enclosure), an image smaller than the screen leaves the rest of the screen dark.
+    // Manual placement: the game fills the projector's whole 16:9 picture, so what lands outside the screen is
+    // cut off (and lights the wall / enclosure) and an image smaller than the screen leaves the rest dark.
+    // Auto placement: the picture covers the screen and the software fits the game to it, masking the rest.
     const lit = {
       minX: Math.max(im.minX, -sc.widthM / 2), maxX: Math.min(im.maxX, sc.widthM / 2),
       minY: Math.max(im.minY, sc.bottomM), maxY: Math.min(im.maxY, sc.bottomM + sc.heightM),

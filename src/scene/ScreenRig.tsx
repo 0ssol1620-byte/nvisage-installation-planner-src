@@ -12,8 +12,8 @@ import { OCCLUDER_LAYER } from './RiggedGolfer';
 const IMAGE_ASPECT = 1800 / 944;
 
 /**
- * The game picture in the projector's 16:9 frame: the whole screenshot fitted inside (contain: never
- * stretched), black around it. Where the frame lands on the screen decides what the golfer sees — a frame
+ * The game picture in a w:h frame (the projector's 16:9 picture, or the screen when the software masks to it):
+ * the whole screenshot fitted inside (contain: never stretched), black around it. Where the frame lands on the screen decides what the golfer sees — a frame
  * larger than the screen loses its edges, a smaller one leaves the screen dark around it. A resized canvas
  * needs a new texture (WebGL texture storage is fixed at first upload). Loads without suspending the canvas.
  */
@@ -181,7 +181,10 @@ void main() {
 
 function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side: THREE.Side, gain = 1) {
   const P = layout.projector;
-  const tex = useContentTexture(screenUrl, 16, 9);
+  // auto: the software sizes the game to the screen and masks the rest of the 16:9 frame black (DL-49);
+  // manual: the game fills the whole projected frame and the screen shows whatever part lands on it (DL-42)
+  const masked = P?.placement === 'auto' && P.lit ? P.lit : null;
+  const tex = useContentTexture(screenUrl, masked ? masked.maxX - masked.minX : 16, masked ? masked.maxY - masked.minY : 9);
   const mat = useMemo(() => new THREE.ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
@@ -208,8 +211,12 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
   u.hasProj!.value = P ? 1 : 0;
   u.gain!.value = gain;
   u.spill!.value = gain < 1 ? 1 : 0;
-  // the game fills the whole projected frame; the screen shows the part of it that lands on the screen
-  u.litRect!.value.set(0, 0, 1, 1);
+  if (P && masked) {
+    const im = P.image, w = im.maxX - im.minX, h = im.maxY - im.minY;
+    u.litRect!.value.set((masked.minX - im.minX) / w, (masked.minY - im.minY) / h, (masked.maxX - im.minX) / w, (masked.maxY - im.minY) / h);
+  } else {
+    u.litRect!.value.set(0, 0, 1, 1);
+  }
   return mat;
 }
 
