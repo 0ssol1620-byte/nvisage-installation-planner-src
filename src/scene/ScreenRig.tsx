@@ -85,9 +85,11 @@ export function ProjectorShadowPass({ layout }: { layout: Layout }) {
 
 const VERT = /* glsl */ `
 varying vec3 vWorld;
+varying vec2 vUv;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorld = w.xyz;
+  vUv = uv;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
@@ -103,7 +105,9 @@ uniform vec3 lit;       // fabric gain under the projector
 uniform float hasProj;
 uniform float gain;     // 1 on the screen; lower on the wall / enclosure behind it (spill)
 uniform float spill;    // 1: draw nothing outside the projected image (transparent)
+uniform float warp;     // 1: the game is warped onto the curved screen (surface uv); nothing else is lit
 varying vec3 vWorld;
+varying vec2 vUv;
 void main() {
   vec3 col = bare;
   if (hasProj > 0.5) {
@@ -114,7 +118,13 @@ void main() {
       if (abs(ndc.x) <= 1.0 && abs(ndc.y) <= 1.0) {
         vec2 uv = ndc.xy * 0.5 + 0.5;
         vec3 light = bare * 0.06; // projected black
-        if (uv.x >= litRect.x && uv.x <= litRect.z && uv.y >= litRect.y && uv.y <= litRect.w) {
+        if (warp > 0.5) {
+          if (spill < 0.5) {
+            // the whole output frame is mapped onto the screen, as warping does (a slight horizontal stretch);
+            // golfer's left is the far end of the arc (u runs right → left)
+            light = max(texture2D(map, vec2(1.0 - vUv.x, vUv.y)).rgb * lit, bare * 0.06);
+          }
+        } else if (uv.x >= litRect.x && uv.x <= litRect.z && uv.y >= litRect.y && uv.y <= litRect.w) {
           vec2 cuv = (uv - litRect.xy) / max(litRect.zw - litRect.xy, vec2(1e-4));
           // the game fills the lit area (cover: never stretched); a recording of the nearest ratio keeps the trim small
           float k = rectAspect / mapAspect;
@@ -141,8 +151,13 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
   // auto: the software sizes the game to the screen and masks the rest of the 16:9 frame black (DL-49);
   // manual: the game fills the whole projected frame and the screen shows whatever part lands on it (DL-42)
   const masked = P?.placement === 'auto' && P.lit ? P.lit : null;
+  // A curved screen in auto placement is set up with warping (geometry correction): the whole output frame is laid
+  // onto the curved surface edge to edge (≈10 % wider than 16:9 across the arc) and nothing outside it is lit (DL-55).
+  const curve = layout.screen?.curve;
+  const warp = !!(masked && curve);
   const rect = masked ?? P?.image;
-  const rectAspect = rect ? (rect.maxX - rect.minX) / Math.max(rect.maxY - rect.minY, 1e-3) : 16 / 9;
+  const rectAspect = warp ? curve!.arcM / Math.max(layout.screen!.heightM, 1e-3)
+    : rect ? (rect.maxX - rect.minX) / Math.max(rect.maxY - rect.minY, 1e-3) : 16 / 9;
   const feed = feedFor(rectAspect);
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
@@ -164,6 +179,7 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
       hasProj: { value: 0 },
       gain: { value: 1 },
       spill: { value: 0 },
+      warp: { value: 0 },
     },
     side,
   }), [side]);
@@ -181,6 +197,7 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
   u.hasProj!.value = P ? 1 : 0;
   u.gain!.value = gain;
   u.spill!.value = gain < 1 ? 1 : 0;
+  u.warp!.value = warp ? 1 : 0;
   if (P && masked) {
     const im = P.image, w = im.maxX - im.minX, h = im.maxY - im.minY;
     u.litRect!.value.set((masked.minX - im.minX) / w, (masked.minY - im.minY) / h, (masked.maxX - im.minX) / w, (masked.maxY - im.minY) / h);
