@@ -11,7 +11,7 @@
 | font-pretendard | 1.3.9 | Kil Hyung-jin | npm `pretendard` | OFL-1.1 | Yes | yes (allowed) | package.json license field | ✓ OFL |
 | environment lighting | — | procedural (drei Lightformer) | code | n/a | Yes | n/a | no HDRI file used | ✓ |
 | golfer + clubs + swing motion | 2026-10-08 | planner code (procedural: `src/scene/Golfer.tsx`, `src/domain/swing.ts`) | code | own work | Yes | n/a | source in repo | ✓ own work |
-| screen-murlie (`src/assets/screens/murlie-screen.jpg`) | 2026-10-12 | NVISAGE (MURLIE screenshot) | `MURLIE, MURLIE-X Marketing Assets/Images/Murlie1.png` (resized 1800 × 944) | Company asset | Owner selected for the planner (2026-10-12) | yes | Reseller asset folder | ✓ owner instruction |
+| screen-murlie-birdview (`src/assets/screens/murlie-birdview.jpg`, `murlie-birdview.mp4`) | 2026-11-11 | NVISAGE (MURLIE bird-view range: still + recorded shot) | Owner's files `멀리이미지/버드뷰1.png` (1920 × 1080 → 1280 × 720 JPEG) and `버드뷰영상.mp4` (13.5 s, 1080p → 720p H.264, audio removed) | Company asset | Owner selected for the planner (2026-11-11, DL-53); replaces `murlie-screen.jpg` | yes | Owner desktop | ✓ owner instruction |
 | Carl's Place product data (dimensions, throw ratios, package contents) | 2026-10-12 | Carl's Place (NVISAGE reseller) | spec sheets + product pages (`src/data/sources.ts` C01–C10; PDFs in `docs/source-evidence/carls/`) | Published product specifications, cited with links | Yes — data only | n/a | archived PDFs | ✓ owner instruction (reseller) |
 | Carl's Place images / 3D models | — | Carl's Place | — | reuse rights not confirmed | **NOT USED** | — | — | — |
 | turf texture | — | procedural canvas | code | own work | Yes | n/a | — | ✓ |

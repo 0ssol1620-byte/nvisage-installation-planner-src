@@ -31,6 +31,9 @@ export function SwingArc({ layout }: { layout: Layout }) {
   );
 }
 
+/** Swing-clock time the ball takes from the tee to the screen. */
+export const BALL_FLIGHT_T = 0.07;
+
 /** Ball + flight to the screen after impact. Owns the ball mesh so it can leave the tee. */
 export function BallFlight({ layout }: { layout: Layout }) {
   const ball = useRef<THREE.Mesh>(null);
@@ -53,13 +56,12 @@ export function BallFlight({ layout }: { layout: Layout }) {
   }, [curve]);
   const trail = useRef<THREE.Line>(trailLine);
   trail.current = trailLine;
-  const FLIGHT = 0.07;
 
   useFrame(() => {
     const { t } = useSwingClock.getState();
     const b = ball.current;
     if (!b) return;
-    const u = (t - T_IMPACT) / FLIGHT;
+    const u = (t - T_IMPACT) / BALL_FLIGHT_T;
     if (!curve || u <= 0) {
       b.position.set(...start);
       b.visible = true;

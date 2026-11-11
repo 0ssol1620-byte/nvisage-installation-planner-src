@@ -4,57 +4,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { Layout, Vec3 } from '../domain/layout';
 import type { ScreenMaterialId } from '../data/carls';
-import screenUrl from '../assets/screens/murlie-screen.jpg';
+import { FEED_ASPECT, feedTexture, gameFeed } from './gameFeed';
 import { useSwingClock } from '../store/swingClock';
 import { OCCLUDER_LAYER } from './RiggedGolfer';
-
-/** MURLIE software screenshot (MURLIE Marketing Assets / Murlie1.png), 1800 × 944. */
-const IMAGE_ASPECT = 1800 / 944;
-
-/**
- * The game picture in a w:h frame (the projector's 16:9 picture, or the screen when the software masks to it):
- * the whole screenshot fitted inside (contain: never stretched), black around it. Where the frame lands on the screen decides what the golfer sees — a frame
- * larger than the screen loses its edges, a smaller one leaves the screen dark around it. A resized canvas
- * needs a new texture (WebGL texture storage is fixed at first upload). Loads without suspending the canvas.
- */
-function useContentTexture(url: string, w: number, h: number) {
-  const invalidate = useThree((s) => s.invalidate);
-  const img = useMemo(() => {
-    const i = new Image();
-    i.src = url;
-    return i;
-  }, [url]);
-  const aspect = Math.round((w / Math.max(h, 1e-3)) * 1000) / 1000;
-  const tex = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = aspect >= 1 ? 2048 : Math.max(16, Math.round(2048 * aspect));
-    canvas.height = aspect >= 1 ? Math.max(16, Math.round(2048 / aspect)) : 2048;
-    const t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
-  }, [aspect]);
-  useEffect(() => () => tex.dispose(), [tex]);
-  useEffect(() => {
-    const canvas = tex.image as HTMLCanvasElement;
-    const draw = () => {
-      const g = canvas.getContext('2d')!;
-      g.fillStyle = '#000000';
-      g.fillRect(0, 0, canvas.width, canvas.height);
-      if (img.complete && img.naturalWidth) {
-        const k = Math.min(canvas.width / IMAGE_ASPECT, canvas.height);
-        const iw = k * IMAGE_ASPECT;
-        g.drawImage(img, (canvas.width - iw) / 2, (canvas.height - k) / 2, iw, k);
-      }
-      tex.needsUpdate = true;
-      invalidate();
-    };
-    draw();
-    img.addEventListener('load', draw);
-    return () => img.removeEventListener('load', draw);
-  }, [img, tex, invalidate]);
-  return tex;
-}
 
 /** Lit: projected image, slightly darker on the high-contrast gray fabric. Bare: fabric with the projector off. */
 const FABRIC: Record<ScreenMaterialId, { lit: string; bare: string }> = {
@@ -144,6 +96,8 @@ uniform sampler2D map;
 uniform sampler2D depthMap;
 uniform mat4 projVP;
 uniform vec4 litRect;   // lit part of the screen in projector image uv: u0, v0, u1, v1
+uniform float rectAspect; // width / height of litRect on the screen
+uniform float mapAspect;  // width / height of the game picture
 uniform vec3 bare;      // fabric under room light only
 uniform vec3 lit;       // fabric gain under the projector
 uniform float hasProj;
@@ -162,7 +116,10 @@ void main() {
         vec3 light = bare * 0.06; // projected black
         if (uv.x >= litRect.x && uv.x <= litRect.z && uv.y >= litRect.y && uv.y <= litRect.w) {
           vec2 cuv = (uv - litRect.xy) / max(litRect.zw - litRect.xy, vec2(1e-4));
-          light = max(texture2D(map, cuv).rgb * lit, bare * 0.06);
+          // the whole game picture fitted inside (contain: never stretched), black around it
+          float k = rectAspect / mapAspect;
+          vec2 tuv = k > 1.0 ? vec2((cuv.x - 0.5) * k + 0.5, cuv.y) : vec2(cuv.x, (cuv.y - 0.5) / k + 0.5);
+          if (tuv.x >= 0.0 && tuv.x <= 1.0 && tuv.y >= 0.0 && tuv.y <= 1.0) light = max(texture2D(map, tuv).rgb * lit, bare * 0.06);
         }
         float d = texture2D(depthMap, uv).x;
         float fz = ndc.z * 0.5 + 0.5;
@@ -184,7 +141,12 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
   // auto: the software sizes the game to the screen and masks the rest of the 16:9 frame black (DL-49);
   // manual: the game fills the whole projected frame and the screen shows whatever part lands on it (DL-42)
   const masked = P?.placement === 'auto' && P.lit ? P.lit : null;
-  const tex = useContentTexture(screenUrl, masked ? masked.maxX - masked.minX : 16, masked ? masked.maxY - masked.minY : 9);
+  const feed = gameFeed();
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    feed.redraw.add(invalidate);
+    return () => void feed.redraw.delete(invalidate);
+  }, [feed, invalidate]);
   const mat = useMemo(() => new THREE.ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
@@ -193,6 +155,8 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
       depthMap: { value: null },
       projVP: { value: pass.vp },
       litRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+      rectAspect: { value: FEED_ASPECT },
+      mapAspect: { value: FEED_ASPECT },
       bare: { value: new THREE.Color() },
       lit: { value: new THREE.Color() },
       hasProj: { value: 0 },
@@ -202,9 +166,13 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
     side,
   }), [side]);
   useEffect(() => () => mat.dispose(), [mat]);
+  // still → clip once the video has data (no React update for that, so pick per frame)
+  useFrame(() => {
+    mat.uniforms.map!.value = feedTexture(feed);
+  });
   const fabric = FABRIC[material];
   const u = mat.uniforms;
-  u.map!.value = tex;
+  u.map!.value = feedTexture(feed);
   u.depthMap!.value = shadowTarget().depthTexture;
   u.bare!.value.set(fabric.bare);
   u.lit!.value.set(fabric.lit);
@@ -214,8 +182,10 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
   if (P && masked) {
     const im = P.image, w = im.maxX - im.minX, h = im.maxY - im.minY;
     u.litRect!.value.set((masked.minX - im.minX) / w, (masked.minY - im.minY) / h, (masked.maxX - im.minX) / w, (masked.maxY - im.minY) / h);
+    u.rectAspect!.value = (masked.maxX - masked.minX) / Math.max(masked.maxY - masked.minY, 1e-3);
   } else {
     u.litRect!.value.set(0, 0, 1, 1);
+    u.rectAspect!.value = P ? (P.image.maxX - P.image.minX) / Math.max(P.image.maxY - P.image.minY, 1e-3) : FEED_ASPECT;
   }
   return mat;
 }
