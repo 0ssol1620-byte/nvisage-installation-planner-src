@@ -3,10 +3,11 @@ export const SCENE = {
   brand: '#BFFF00', // corporate-site accent (DL-50)
   graphite: '#424944', // [MEASURED] logo pixel
   canvas: '#0A0A0A',
-  floor: '#2B2B2B',
+  floor: '#1F3A26', // turf (DL-52)
+  planFloor: '#2B2B2B', // 2D drawing keeps a neutral floor so the mat reads,
   wall: '#202020',
   wallEdge: '#555555',
-  grid: '#3C3C3C',
+  grid: '#2E5236',
   maxArea: '#BFFF00',
   basicZone: '#2AD2A0',
   teeZone: '#54A8FF',

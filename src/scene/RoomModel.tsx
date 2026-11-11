@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { Layout } from '../domain/layout';
 import { SCENE } from './colors';
+import { makeTurf } from './MatRig';
 
 /**
  * Parametric room (blueprint §10.1). Walls are single-sided and face inward, so walls between the
@@ -9,6 +10,10 @@ import { SCENE } from './colors';
  */
 export function RoomModel({ layout }: { layout: Layout }) {
   const { widthM: W, depthM: D, heightM: H } = layout.room;
+  // simulator rooms are carpeted in turf: a darker tone than the hitting mat so the mat and zones stand out
+  const turf = useMemo(() => makeTurf(SCENE.floor, '#3E6B45', 23), []);
+  useEffect(() => () => turf.dispose(), [turf]);
+  turf.repeat.set(W / 0.5, D / 0.5);
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(W, H, D)), [W, H, D]);
   const grid = useMemo(() => {
     const pts: number[] = [];
@@ -24,7 +29,7 @@ export function RoomModel({ layout }: { layout: Layout }) {
       {/* floor */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, D / 2]} receiveShadow>
         <planeGeometry args={[W, D]} />
-        <meshStandardMaterial color={SCENE.floor} roughness={0.92} metalness={0} />
+        <meshStandardMaterial map={turf} roughness={1} metalness={0} />
       </mesh>
       <lineSegments geometry={grid}>
         <lineBasicMaterial color={SCENE.grid} transparent opacity={0.55} />

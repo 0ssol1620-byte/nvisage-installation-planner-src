@@ -32,7 +32,7 @@ export function PlanView2D({ layout }: { layout: Layout }) {
     <div className="plan2d">
       <svg viewBox={`${-W / 2 - pad} ${-pad} ${W + pad * 2} ${D + pad * 2}`} role="img" aria-label={`Top plan ${fmt.len(W)} × ${fmt.len(D)}`} className="plan2d__svg">
         <title>Top plan</title>
-        <rect x={-W / 2} y={0} width={W} height={D} fill={SCENE.floor} stroke={SCENE.info} strokeWidth={sw * 1.5} />
+        <rect x={-W / 2} y={0} width={W} height={D} fill={SCENE.planFloor} stroke={SCENE.info} strokeWidth={sw * 1.5} />
         {E && (
           <>
             <rect x={E.minX} y={E.backZ} width={E.maxX - E.minX} height={E.maxZ - E.backZ} fill="#0C0F10" fillOpacity={0.35} stroke="#5B6563" strokeWidth={sw} />

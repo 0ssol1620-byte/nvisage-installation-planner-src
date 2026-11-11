@@ -6,7 +6,7 @@ import { useDragFeedback, useTeeDrag } from './teeDrag';
 import logoUrl from '../assets/nvisage-logo-white-green.png';
 
 /** Procedural turf (no external texture): fine noise + mowing stripes. */
-function makeTurf(base: string, light: string, seed: number): THREE.CanvasTexture {
+export function makeTurf(base: string, light: string, seed: number): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d')!;
