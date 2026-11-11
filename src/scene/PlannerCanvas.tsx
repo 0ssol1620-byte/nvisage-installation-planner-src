@@ -120,7 +120,7 @@ function Lights({ layout }: { layout: Layout }) {
       <Environment resolution={128} frames={1}>
         <Lightformer intensity={2.4} position={[0, 5, 0]} rotation-x={Math.PI / 2} scale={[10, 10, 1]} />
         <Lightformer intensity={1.1} position={[-6, 2, 2]} rotation-y={Math.PI / 2} scale={[10, 3, 1]} color="#eef3ee" />
-        <Lightformer intensity={0.6} position={[6, 2, -2]} rotation-y={-Math.PI / 2} scale={[10, 3, 1]} color="#d6e033" />
+        <Lightformer intensity={0.6} position={[6, 2, -2]} rotation-y={-Math.PI / 2} scale={[10, 3, 1]} color="#bfff00" />
       </Environment>
     </>
   );

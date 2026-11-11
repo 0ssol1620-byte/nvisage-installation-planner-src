@@ -23,7 +23,7 @@ const LOOK = {
   shoe: '#F2F2EE',
   sole: '#1B1E20',
   cap: '#2B3133',
-  capBrim: '#D6E033',
+  capBrim: '#BFFF00',
   glove: '#FAFAF7',
   grip: '#151718',
   shaft: '#B9BEC2',

@@ -1,22 +1,22 @@
-/** Scene palette — mirrors the CSS tokens in styles/tokens.css (blueprint §7.1). */
+/** Scene palette — mirrors the CSS tokens in styles/tokens.css (blueprint §7.1; neutral greys since DL-50). */
 export const SCENE = {
-  brand: '#D6E033', // [MEASURED] logo pixel
+  brand: '#BFFF00', // corporate-site accent (DL-50)
   graphite: '#424944', // [MEASURED] logo pixel
-  canvas: '#111719',
-  floor: '#2B3233',
-  wall: '#20282A',
-  wallEdge: '#4C5755',
-  grid: '#3A4544',
-  maxArea: '#D6E033',
+  canvas: '#0A0A0A',
+  floor: '#2B2B2B',
+  wall: '#202020',
+  wallEdge: '#555555',
+  grid: '#3C3C3C',
+  maxArea: '#BFFF00',
   basicZone: '#2AD2A0',
   teeZone: '#54A8FF',
   readyZoneN1: '#E8C547',
-  footprint: '#9FB0AC',
+  footprint: '#A8A8A8',
   warning: '#F1B459',
   error: '#E97579',
-  info: '#B7C4C0',
+  info: '#C0C0C0',
   mat: '#2F6B3A',
-  matBase: '#1B1F1E',
+  matBase: '#1C1C1C',
   screen: '#E9ECE6',
-  screenFrame: '#14191A',
+  screenFrame: '#141414',
 } as const;

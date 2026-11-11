@@ -1,41 +1,50 @@
-/* NVISAGE planner design tokens (blueprint §7.1).
-   Brand colours are [MEASURED] from the official logo; everything else is [PROPOSED]. */
+/* NVISAGE planner design tokens.
+   DL-50: matched to the corporate site (nvisage.com redesign) — black / white, lime accent, square corners,
+   Oswald display type, JetBrains Mono labels, Inter / Pretendard body, Noto Sans KR Black for Korean headings. */
 :root {
-  --nv-brand: #d6e033;
+  --nv-brand: #bfff00; /* site accent */
   --nv-graphite: #424944;
 
-  --bg: #0d1213;
-  --canvas: #111719;
-  --panel: #161d1f;
-  --panel-2: #1b2324;
-  --raise: #222b2c;
-  --line: #2b3536;
-  --line-strong: #3a4647;
+  --bg: #000000;
+  --canvas: #050505;
+  --panel: #0a0a0a;
+  --panel-2: #121212;
+  --raise: #1c1c1c;
+  --line: #222222;
+  --line-strong: #333333;
 
-  --text: #f2f4f0;
-  --text-2: #b8c2be;
-  --text-3: #8a9894; /* ≥4.5:1 on --panel */
+  --text: #ffffff;
+  --text-2: #b8b8b8;
+  --text-3: #8c8c8c; /* ≥4.5:1 on --panel */
 
   --pass: #7fd69a;
   --caution: #f1b459;
   --fail: #ef8a8d;
   --unverified: #a9b6c2;
-  --neutral: #8a9894;
+  --neutral: #8c8c8c;
 
   --basic-zone: #2ad2a0;
   --tee-zone: #54a8ff;
 
-  --radius: 10px;
-  --radius-sm: 7px;
+  --radius: 0px;
+  --radius-sm: 0px;
   --gap: 16px;
   --tap: 44px;
 
   --font: 'Inter Variable', 'Pretendard Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-ko: 'Pretendard Variable', 'Inter Variable', system-ui, sans-serif;
+  /* Latin in Oswald; Hangul falls through to Noto Sans KR Black, as on the site */
+  --font-display: 'Oswald Variable', 'Noto Sans KR', 'Pretendard Variable', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'Pretendard Variable', ui-monospace, monospace;
+  --font-num: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --track-mono: 0.1em;
 
-  --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px rgb(0 0 0 / 0.25);
+  --shadow: none;
   color-scheme: dark;
 }
 :root:lang(ko) {
   --font: var(--font-ko);
+  /* the site sets Korean labels in Pretendard without the wide mono tracking (a mono space is too wide for Hangul) */
+  --font-mono: 'Pretendard Variable', 'JetBrains Mono Variable', sans-serif;
+  --track-mono: 0.02em;
 }
