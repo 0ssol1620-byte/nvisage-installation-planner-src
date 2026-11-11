@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { Layout, Vec3 } from '../domain/layout';
 import type { ScreenMaterialId } from '../data/carls';
-import { FEED_ASPECT, feedTexture, gameFeed } from './gameFeed';
+import { feedFor, feedTexture } from './gameFeed';
 import { useSwingClock } from '../store/swingClock';
 import { OCCLUDER_LAYER } from './RiggedGolfer';
 
@@ -116,10 +116,10 @@ void main() {
         vec3 light = bare * 0.06; // projected black
         if (uv.x >= litRect.x && uv.x <= litRect.z && uv.y >= litRect.y && uv.y <= litRect.w) {
           vec2 cuv = (uv - litRect.xy) / max(litRect.zw - litRect.xy, vec2(1e-4));
-          // the whole game picture fitted inside (contain: never stretched), black around it
+          // the game fills the lit area (cover: never stretched); a recording of the nearest ratio keeps the trim small
           float k = rectAspect / mapAspect;
-          vec2 tuv = k > 1.0 ? vec2((cuv.x - 0.5) * k + 0.5, cuv.y) : vec2(cuv.x, (cuv.y - 0.5) / k + 0.5);
-          if (tuv.x >= 0.0 && tuv.x <= 1.0 && tuv.y >= 0.0 && tuv.y <= 1.0) light = max(texture2D(map, tuv).rgb * lit, bare * 0.06);
+          vec2 tuv = k > 1.0 ? vec2(cuv.x, (cuv.y - 0.5) / k + 0.5) : vec2((cuv.x - 0.5) * k + 0.5, cuv.y);
+          light = max(texture2D(map, tuv).rgb * lit, bare * 0.06);
         }
         float d = texture2D(depthMap, uv).x;
         float fz = ndc.z * 0.5 + 0.5;
@@ -141,7 +141,9 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
   // auto: the software sizes the game to the screen and masks the rest of the 16:9 frame black (DL-49);
   // manual: the game fills the whole projected frame and the screen shows whatever part lands on it (DL-42)
   const masked = P?.placement === 'auto' && P.lit ? P.lit : null;
-  const feed = gameFeed();
+  const rect = masked ?? P?.image;
+  const rectAspect = rect ? (rect.maxX - rect.minX) / Math.max(rect.maxY - rect.minY, 1e-3) : 16 / 9;
+  const feed = feedFor(rectAspect);
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     feed.redraw.add(invalidate);
@@ -155,8 +157,8 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
       depthMap: { value: null },
       projVP: { value: pass.vp },
       litRect: { value: new THREE.Vector4(0, 0, 1, 1) },
-      rectAspect: { value: FEED_ASPECT },
-      mapAspect: { value: FEED_ASPECT },
+      rectAspect: { value: 1 },
+      mapAspect: { value: 1 },
       bare: { value: new THREE.Color() },
       lit: { value: new THREE.Color() },
       hasProj: { value: 0 },
@@ -182,11 +184,11 @@ function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side:
   if (P && masked) {
     const im = P.image, w = im.maxX - im.minX, h = im.maxY - im.minY;
     u.litRect!.value.set((masked.minX - im.minX) / w, (masked.minY - im.minY) / h, (masked.maxX - im.minX) / w, (masked.maxY - im.minY) / h);
-    u.rectAspect!.value = (masked.maxX - masked.minX) / Math.max(masked.maxY - masked.minY, 1e-3);
   } else {
     u.litRect!.value.set(0, 0, 1, 1);
-    u.rectAspect!.value = P ? (P.image.maxX - P.image.minX) / Math.max(P.image.maxY - P.image.minY, 1e-3) : FEED_ASPECT;
   }
+  u.rectAspect!.value = rectAspect;
+  u.mapAspect!.value = feed.aspect;
   return mat;
 }
 
