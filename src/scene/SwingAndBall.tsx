@@ -75,14 +75,18 @@ export function BallFlight({ layout }: { layout: Layout }) {
       if (trail.current) {
         trail.current.visible = true;
         trail.current.geometry.setDrawRange(0, Math.max(2, Math.floor(u * 41)));
+        (trail.current.material as THREE.LineBasicMaterial).opacity = 0.85;
       }
       if (flash.current) flash.current.visible = false;
       return;
     }
     b.visible = false;
+    // once the ball is in the screen the trail fades out quickly (gone well before the finish, DL-56)
     if (trail.current) {
-      trail.current.visible = u < 6;
+      const fade = 1 - (u - 1) / 2;
+      trail.current.visible = fade > 0;
       trail.current.geometry.setDrawRange(0, 41);
+      (trail.current.material as THREE.LineBasicMaterial).opacity = 0.85 * Math.max(0, fade);
     }
     if (flash.current) {
       const k = Math.min(1, (u - 1) / 3);
