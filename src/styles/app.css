@@ -401,3 +401,8 @@ html[lang='ko'] body { word-break: keep-all; overflow-wrap: anywhere; }
 .field__input { font-family: var(--font-num); font-weight: 500; }
 
 .topbar .btn.btn--sm { font-weight: 500; letter-spacing: var(--track-mono); }
+/* share link + build summary side by side, wrapping on narrow panels; the copied message sits under its button */
+.share-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.share-actions .share { flex: 1 1 140px; flex-direction: column; align-items: stretch; gap: 4px; }
+.share-actions .btn { width: 100%; padding: 0 10px; }
+

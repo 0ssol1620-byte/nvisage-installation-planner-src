@@ -308,7 +308,7 @@ export const ko: Messages = {
   'check.surfaceTilt.notVerified': (p) => `스윙플레이트 기울기 앞뒤 ${p.pitch}°, 좌우 ${p.roll}°: ${p.product} 매뉴얼에는 기울어진 타석에서의 측정 조건이 나와 있지 않습니다. 설치 전에 제조사에 확인하세요.`,
   // projector placement
   'field.projPlacement': '배치',
-  'proj.auto': '자동(스크린 채움)',
+  'proj.auto': '자동',
   'proj.manual': '직접 배치',
   'field.projDistance': '렌즈 → 스크린',
   'field.projX': '좌우(스크린 중심 기준)',

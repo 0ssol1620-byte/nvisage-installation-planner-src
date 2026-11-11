@@ -60,8 +60,10 @@ export function ResultsPanel({ checks, verdict }: { checks: DomainCheck[]; verdi
         )}
       </section>
       <section className="panel-section">
-        <ShareButton />
-        <SummaryButton checks={checks} verdictKey={verdict.headlineKey} />
+        <div className="share-actions">
+          <ShareButton />
+          <SummaryButton checks={checks} verdictKey={verdict.headlineKey} />
+        </div>
         <p className="disclaimer">{t('verdict.disclaimer')}</p>
         <p className="disclaimer">
           {t('legal.trademarks')}{' '}
