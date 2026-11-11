@@ -145,7 +145,7 @@ export const PRODUCTS: Record<ProductId, ProductSpec> = {
     },
     lensToTeeIn: {
       value: 23.62,
-      cites: [{ doc: 'D01', page: 4, quote: '23.62"' }, { doc: 'D10', page: 10, diagram: '23.62 image sensor → Tee (top view)' }],
+      cites: [{ doc: 'D01', page: 4, quote: '23.62"', diagram: '"Center of Camera Lens" → "Center of Calibration Board"' }, { doc: 'D10', page: 10, diagram: '23.62 image sensor → Tee (top view)' }],
     },
     lensToTeeDatum: {
       from: 'Center of Camera Lens / image sensor (projected to floor)',
@@ -202,7 +202,7 @@ export const PRODUCTS: Record<ProductId, ProductSpec> = {
     },
     lensToTeeIn: {
       value: 39.37,
-      cites: [{ doc: 'D02', page: 4, quote: '39.37"' }, { doc: 'D03', page: 9, quote: 'position) to 39.37 inches' }],
+      cites: [{ doc: 'D02', page: 4, quote: '39.37"', diagram: '"Center of Camera Lens" → "Center of Calibration Board"' }, { doc: 'D03', page: 9, quote: 'position) to 39.37 inches' }],
     },
     lensToTeeDatum: {
       from: 'sensor centre marked "+" on the bracket / Center of Camera Lens',
