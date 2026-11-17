@@ -23,10 +23,9 @@ const shots = [
   { name: 'tablet-1024-N2-3d', vp: [1024, 768], product: 'N2', view: '3D' },
   { name: 'tablet-768-NEO-E-view', vp: [768, 1024], product: 'NEO-E', view: '3D', mobile: true },
   { name: 'mobile-390-N1-results', vp: [390, 844], product: 'N1', view: '3D', mobile: true, tab: 'Review' },
-  // FAIL scenario + KO + imperial: ceiling below the published N1 minimum
-  { name: 'desktop-1440-N1-ko-imperial-low-ceiling', vp: [1440, 900], product: 'N1', view: '3D', act: async (page) => {
+  // FAIL scenario + imperial: ceiling below the published N1 minimum (English only since DL-57)
+  { name: 'desktop-1440-N1-imperial-low-ceiling', vp: [1440, 900], product: 'N1', view: '3D', act: async (page) => {
     await page.getByRole('textbox', { name: 'Ceiling height' }).fill('2.6');
-    await page.getByRole('radio', { name: 'KO' }).click();
     await page.getByRole('radio', { name: 'ft/in' }).click();
   } },
   // N2 zone designer with a Tee Zone outside the Basic Zone → FAIL
@@ -69,9 +68,6 @@ const shots = [
     await page.getByRole('combobox', { name: 'Size' }).selectOption('PRO-10 x 15.5');
     await page.getByRole('combobox', { name: 'Depth' }).selectOption('129.5');
     await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption('lg-bu53rg');
-  } },
-  { name: 'desktop-1440-NEO-E-ko', vp: [1440, 900], product: 'NEO-E', view: '3D', act: async (page) => {
-    await page.getByRole('radio', { name: 'KO' }).click();
   } },
   // Mat toggle off/on must not scroll the page (outer page never scrolls)
   { name: 'desktop-1366-N1-mat-toggle', vp: [1366, 768], product: 'N1', view: '3D', act: async (page) => {

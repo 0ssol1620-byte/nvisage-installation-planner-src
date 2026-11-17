@@ -25,7 +25,7 @@ npm run verify:specs # checks every spec quote against the official PDFs (needs:
 | `scripts/cad/` | STEP → oriented, shell-only, decimated preview GLB + 6-view QA renders |
 | `scripts/verify_spec_sources.py` | RG-01 helper: quote ↔ PDF page verification |
 | `scripts/verify-no-private-assets.mjs` | RG-02 build gate |
-| `scripts/capture-visual-qa.mjs` | 18 Playwright captures incl. KO, imperial, swing, drag, FAIL scenarios, no-WebGL |
+| `scripts/capture-visual-qa.mjs` | 17 Playwright captures incl. imperial, swing, drag, FAIL scenarios, no-WebGL |
 | `docs/` | Audit report, decision log, asset inventory/registry/license ledger, datum findings, QA matrix, release gates, open issues |
 | `source-assets-private/` | git-ignored: STEP copies, raw + preview GLBs, build reports |
 | `docs/source-evidence/carls/*.pdf` | git-ignored: archived equipment spec sheets read by `verify:specs` (keep a local copy) |
