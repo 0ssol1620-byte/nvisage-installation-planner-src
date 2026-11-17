@@ -26,7 +26,6 @@ type Actions = {
   selectMat: (id: string) => void;
   setZone: (product: 'N1' | 'N2', zone: 'ready' | 'basic' | 'tee', patch: Partial<ZoneRect>) => void;
   setUnits: (u: DisplayUnits) => void;
-  setLocale: (l: 'en' | 'ko') => void;
   setCamera: (c: CameraPreset) => void;
   toggleLayer: (l: LayerId) => void;
   setPlan2d: (on: boolean) => void;
@@ -55,7 +54,6 @@ const HASH_KEY = 's';
 /** Last token this tab wrote to the URL: a reload of your own page is not a "shared setup". */
 const OWN_KEY = 'nvisage-planner-own-hash';
 const round2 = (v: number) => Math.round(v * 100) / 100;
-const viewerLocale = (): 'en' | 'ko' => (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('ko') ? 'ko' : 'en');
 const readOwn = () => { try { return sessionStorage.getItem(OWN_KEY); } catch { return null; } };
 const writeOwn = (v: string) => { try { sessionStorage.setItem(OWN_KEY, v); } catch { /* storage unavailable */ } };
 
@@ -67,13 +65,11 @@ function initial(): { state: PlannerStateV1; notice: ShareNotice } {
   if (token) {
     const r = parseSharedState(token);
     const own = readOwn() === token;
-    if (r.ok) return { state: own ? r.state : { ...r.state, locale: viewerLocale() }, notice: own ? null : 'loaded' };
-    return { state: { ...defaultState(), locale: viewerLocale() }, notice: 'invalid' };
+    if (r.ok) return { state: r.state, notice: own ? null : 'loaded' };
+    return { state: defaultState(), notice: 'invalid' };
   }
   const product = fromQuery === 'N1' || fromQuery === 'N2' || fromQuery === 'NEO-E' ? fromQuery : 'N1';
-  const s = defaultState(product);
-  s.locale = viewerLocale();
-  return { state: s, notice: null };
+  return { state: defaultState(product), notice: null };
 }
 
 const init = initial();
@@ -137,7 +133,6 @@ export const usePlanner = create<Store>((set) => {
         return { ...s, zones: z };
       }),
     setUnits: (displayUnits) => update((s) => ({ ...s, displayUnits })),
-    setLocale: (locale) => update((s) => ({ ...s, locale })),
     setCamera: (camera) => set((st) => ({ plan2d: false, state: { ...st.state, view: { ...st.state.view, camera } } })),
     toggleLayer: (l) =>
       update((s) => ({ ...s, view: { ...s.view, layers: { ...s.view.layers, [l]: !s.view.layers[l] } } })),

@@ -13,7 +13,7 @@ export function App() {
   const { t, locale } = useT();
   const { layout, checks, verdict } = useEvaluation();
   const units = usePlanner((s) => s.state.displayUnits);
-  const { setUnits, setLocale } = usePlanner();
+  const { setUnits } = usePlanner();
   const notice = usePlanner((s) => s.shareNotice);
   const [tab, setTab] = useState<MobileTab>('view');
   const [dismissed, setDismissed] = useState(false);
@@ -66,7 +66,6 @@ export function App() {
             {appFull ? '⤡' : '⤢'} {t(appFull ? 'app.exitFullscreen' : 'app.fullscreen')}
           </button>
           <Segmented label={t('aria.units')} value={units} onChange={setUnits} options={[{ value: 'metric', label: t('units.metric') }, { value: 'imperial', label: t('units.imperial') }]} />
-          <Segmented label={t('aria.language')} value={locale} onChange={setLocale} options={[{ value: 'en', label: 'EN' }, { value: 'ko', label: 'KO' }]} />
         </div>
       </header>
 

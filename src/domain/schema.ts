@@ -18,7 +18,8 @@ export type LayerId = 'dimensions' | 'maxArea' | 'configZones' | 'footprint' | '
 
 export type PlannerStateV1 = {
   schemaVersion: 1;
-  locale: 'en' | 'ko';
+  /** English only since DL-57; kept in links for compatibility */
+  locale: 'en';
   displayUnits: DisplayUnits;
   room: { widthM: number; depthM: number; heightM: number };
   product: ProductId;
@@ -223,7 +224,7 @@ export function parseSharedState(token: string | null | undefined): ParseResult 
     if (typeof product !== 'string' || !PRODUCT_ORDER.includes(product as ProductId)) throw new Error('product');
     const s = defaultState(product as ProductId);
     s.displayUnits = p.u === 1 ? 'imperial' : 'metric';
-    s.locale = p.l === 'ko' ? 'ko' : 'en';
+    s.locale = 'en'; // older links may carry 'ko' (DL-57)
     const r = arr(p.r, 3);
     s.room = { widthM: num(r[0]), depthM: num(r[1]), heightM: num(r[2]) };
     s.handedness = p.h === 1 ? 'left' : 'right';

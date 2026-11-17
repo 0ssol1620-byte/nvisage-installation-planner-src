@@ -1,6 +1,6 @@
 /* NVISAGE planner design tokens.
    DL-50: matched to the corporate site (nvisage.com redesign) — black / white, lime accent, square corners,
-   Oswald display type, JetBrains Mono labels, Inter / Pretendard body, Noto Sans KR Black for Korean headings. */
+   Oswald display type, JetBrains Mono labels, Inter body (English only since DL-57). */
 :root {
   --nv-brand: #bfff00; /* site accent */
   --nv-graphite: #424944;
@@ -31,20 +31,12 @@
   --gap: 16px;
   --tap: 44px;
 
-  --font: 'Inter Variable', 'Pretendard Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-ko: 'Pretendard Variable', 'Inter Variable', system-ui, sans-serif;
-  /* Latin in Oswald; Hangul falls through to Noto Sans KR Black, as on the site */
-  --font-display: 'Oswald Variable', 'Noto Sans KR', 'Pretendard Variable', sans-serif;
-  --font-mono: 'JetBrains Mono Variable', 'Pretendard Variable', ui-monospace, monospace;
+  --font: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Oswald Variable', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
   --font-num: 'JetBrains Mono Variable', ui-monospace, monospace;
   --track-mono: 0.1em;
 
   --shadow: none;
   color-scheme: dark;
-}
-:root:lang(ko) {
-  --font: var(--font-ko);
-  /* the site sets Korean labels in Pretendard without the wide mono tracking (a mono space is too wide for Hangul) */
-  --font-mono: 'Pretendard Variable', 'JetBrains Mono Variable', sans-serif;
-  --track-mono: 0.02em;
 }

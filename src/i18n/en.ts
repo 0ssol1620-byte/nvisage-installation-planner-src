@@ -274,7 +274,6 @@ export const en: Messages = {
   'aria.summary': 'Summary',
   'aria.camera': 'Camera',
   'aria.units': 'Units',
-  'aria.language': 'Language',
   'aria.dismiss': 'Dismiss',
   'aria.sections': 'Sections',
   'plan.frontWall': 'SCREEN / FRONT WALL',

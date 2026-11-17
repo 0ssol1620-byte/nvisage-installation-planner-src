@@ -46,7 +46,7 @@ walk(dist);
 const noticesFile = join(dist, 'THIRD_PARTY_NOTICES.txt');
 try {
   const notices = readFileSync(noticesFile, 'utf8');
-  for (const needle of ['react ', 'three ', 'Rocketbox', 'pretendard', 'SIL Open Font License']) if (!notices.includes(needle)) problems.push(`THIRD_PARTY_NOTICES.txt is missing "${needle.trim()}"`);
+  for (const needle of ['react ', 'three ', 'Rocketbox', 'oswald', 'SIL Open Font License']) if (!notices.includes(needle)) problems.push(`THIRD_PARTY_NOTICES.txt is missing "${needle.trim()}"`);
 } catch {
   problems.push('THIRD_PARTY_NOTICES.txt missing from dist/');
 }

@@ -294,7 +294,6 @@ button { cursor: pointer; }
 .grid-size .field__select { padding-right: 28px; padding-left: 10px; font-size: 13.5px; }
 .grid-size .field__control--select::after { right: 11px; }
 .spec-card__name { white-space: nowrap; }
-html[lang='ko'] body { word-break: keep-all; overflow-wrap: anywhere; }
 /* segmented options in the panels shrink instead of overflowing on narrow widths */
 .panel-section .segmented__opt { min-width: 0; }
 .panel-section .segmented__label, .panel-section .segmented__sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -376,20 +375,17 @@ html[lang='ko'] body { word-break: keep-all; overflow-wrap: anywhere; }
 .check__cat, .passed__summary, .swing-bar__tag, .mobile-tabs button { text-transform: uppercase; }
 .check__cat { font-size: 11.5px; font-weight: 500; }
 
-/* display type: Oswald, uppercase; Korean headings in Noto Sans KR Black */
+/* display type: Oswald, uppercase */
 .intro__title, .verdict__title, .spec-card__name, .segmented__label, .btn {
   font-family: var(--font-display); text-transform: uppercase;
 }
 .intro__title { font-size: 26px; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; margin-bottom: 10px; }
-:lang(ko) .intro__title { font-size: 22px; font-weight: 900; line-height: 1.25; letter-spacing: -0.03em; }
 .verdict__title { font-size: 17px; font-weight: 700; letter-spacing: 0.01em; }
-:lang(ko) .verdict__title { font-size: 15px; font-weight: 900; letter-spacing: -0.02em; }
 .spec-card__name { font-size: 15px; font-weight: 700; letter-spacing: 0.03em; }
 .segmented__label { font-weight: 600; letter-spacing: 0.04em; }
 .segmented--lg .segmented__label { font-size: 17px; }
 .segmented__opt.is-on { color: #000; }
 .btn { font-weight: 700; letter-spacing: 0.05em; font-size: 14px; }
-:lang(ko) .btn { font-weight: 900; letter-spacing: 0; }
 .btn--primary, .segmented__opt.is-on, .toggle input:checked + .toggle__track .toggle__thumb { color: #000; }
 .btn--ghost { background: rgb(255 255 255 / 0.06); border-color: rgb(255 255 255 / 0.2); color: var(--text); }
 .btn--ghost:hover { border-color: rgb(255 255 255 / 0.45); }
