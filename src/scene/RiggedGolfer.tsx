@@ -253,23 +253,53 @@ export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club
     aimBone('Pelvis', sub(R('Spine'), R('Pelvis')), restHips, tv(p.spineAxis), hips);
     // spine: the shoulder line takes over from the hip line as the chain goes up
     const blend = (k: number) => hips.clone().normalize().lerp(shoulders.clone().normalize(), k);
-    aimBone('Spine', sub(R('Spine1'), R('Spine')), restShoulders, spineUp, blend(0.35));
-    aimBone('Spine1', sub(R('Spine2'), R('Spine1')), restShoulders, spineUp, blend(0.7));
+    // (the thighs hang off Bip01_Spine in this rig: it stays with the hips so the hip joints turn with the pelvis)
+    aimBone('Spine', sub(R('Spine1'), R('Spine')), restShoulders, spineUp, blend(0.12));
+    aimBone('Spine1', sub(R('Spine2'), R('Spine1')), restShoulders, spineUp, blend(0.55));
     aimBone('Spine2', sub(R('Neck'), R('Spine2')), restShoulders, spineUp, blend(1));
+    // the clavicles hang off Bip01_Neck: keep them with the chest, not with the head that holds on the ball (DL-60)
+    const clav = (['L', 'R'] as Side[]).map((sd) => [bones.get(B(`${sd}_Clavicle`))!, spaceQuat(bones.get(B(`${sd}_Clavicle`))!)] as const);
     const headDir = sub(tv(p.head), tv(p.neck));
     // the face keeps to the gaze line (eyes on the ball until after impact); the neck takes half the twist
     const gaze = tv(p.gazeLine);
     aimBone('Neck', sub(R('Head'), R('Neck')), restShoulders, headDir, shoulders.clone().normalize().lerp(gaze, 0.5));
     aimBone('Head', V().set(0, 1, 0), restShoulders, headDir, gaze);
+    for (const [cb, q] of clav) {
+      cb.quaternion.copy(spaceQuat(cb.parent!).invert().multiply(q));
+      cb.updateMatrixWorld(true);
+    }
+    const chestFwd = V().crossVectors(shoulders, spineUp).normalize();
+    const side = shoulders.clone().normalize();
+    const upN = spineUp.clone().normalize();
 
     const shaft = tv(p.shaftDir).normalize();
     for (const [sd, j] of [['L', lead], ['R', trail]] as [Side, typeof lead][]) {
       const up = `${sd}_UpperArm`, lo = `${sd}_Forearm`, hd = `${sd}_Hand`;
-      const S = spacePos(bones.get(B(up))!);
       // the grip sits in the palm: the wrist is a hand-length back from the shaft, toward the elbow
       const toElbow = sub(j.el, j.hand);
       toElbow.addScaledVector(shaft, -toElbow.dot(shaft)).normalize();
       const W = j.hand.clone().addScaledVector(toElbow, r.len[`${sd}_hand`]! * 0.62).addScaledVector(shaft, -0.012);
+      // shoulder girdle: when the arm reaches across the chest the shoulder comes forward round the ribs
+      // (protraction), and when the hand is out of reach the shoulder blade slides toward it, so the arm passes
+      // in front of the chest and the hands stay on the grip instead of the arm cutting into the torso (DL-60)
+      const cb = bones.get(B(`${sd}_Clavicle`))!;
+      const Cl = spacePos(cb);
+      const S0 = spacePos(bones.get(B(up))!);
+      const out = sd === 'L' ? 1 : -1;
+      const across = THREE.MathUtils.clamp((-out * sub(W, shoulderMid).dot(side)) / (0.3 * heightM / 1.75), 0, 1);
+      const reachLen = (r.len[`${sd}_up`]! + r.len[`${sd}_lo`]!) * 0.995;
+      const short = Math.max(0, S0.distanceTo(W) - reachLen);
+      const S1 = S0.clone()
+        .addScaledVector(chestFwd, 0.06 * (heightM / 1.75) * across)
+        .addScaledVector(side, -out * 0.015 * across);
+      const toW = sub(W, S1);
+      S1.addScaledVector(toW.normalize(), Math.min(short, 0.1 * (heightM / 1.75)));
+      // keep the girdle on the ribcage: no pulling down into the chest
+      if (S1.clone().sub(S0).dot(upN) < -0.02) S1.addScaledVector(upN, -0.02 - S1.clone().sub(S0).dot(upN));
+      const dq = new THREE.Quaternion().setFromUnitVectors(sub(S0, Cl).normalize(), sub(S1, Cl).normalize());
+      cb.quaternion.copy(spaceQuat(cb.parent!).invert().multiply(dq.multiply(spaceQuat(cb))));
+      cb.updateMatrixWorld(true);
+      const S = spacePos(bones.get(B(up))!);
       const E = ik(S, W, r.len[`${sd}_up`]!, r.len[`${sd}_lo`]!, sub(j.el, S));
       const pitRest = R(up).clone().add(R(hd)).multiplyScalar(0.5).sub(R(lo));
       const pit = S.clone().add(W).multiplyScalar(0.5).sub(E);
