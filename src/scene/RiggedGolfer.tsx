@@ -429,7 +429,10 @@ export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club
       const frac = Math.max(0, Math.min(1, lift / (Math.PI / 2 - p0)));
       const pitch = restPitch + frac * ((85 * Math.PI) / 180 - restPitch);
       const toe = V().set(d.x / flat, 0, d.z / flat).multiplyScalar(lr * Math.cos(pitch)).setY(-lr * Math.sin(pitch));
-      aimBone(ft, toeRest, V().set(0, 1, 0), toe, V().set(0, 1, 0).addScaledVector(V().set(d.x / flat, 0, d.z / flat), -Math.sin(Math.max(0, lift))));
+      // laces: pitching the toe down by (pitch − restPitch) tips the instep toward the heading (DL-67: the sign was
+      // reversed, which rolled the trail foot over so the ankle looked broken backwards in the finish)
+      const dp = pitch - restPitch;
+      aimBone(ft, toeRest, V().set(0, 1, 0), toe, V().set(0, Math.cos(dp), 0).addScaledVector(V().set(d.x / flat, 0, d.z / flat), Math.sin(dp)));
     }
   };
 

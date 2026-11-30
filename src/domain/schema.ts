@@ -172,7 +172,9 @@ function fromBase64Url(token: string): string {
 /** Compact, versioned payload. View state is included so a shared link reproduces the same camera. */
 export function serializeState(s: PlannerStateV1): string {
   const payload = {
-    u: s.displayUnits === 'imperial' ? 1 : 0,
+    // units key renamed (DL-67): links written while metric was the default all carried u:0, so the old key is
+    // ignored and they open in ft/in; only a link made after an explicit switch to metres carries un:'m'
+    un: s.displayUnits === 'metric' ? 'm' : 'ft',
     l: s.locale,
     r: [s.room.widthM, s.room.depthM, s.room.heightM],
     p: s.product,
@@ -223,7 +225,7 @@ export function parseSharedState(token: string | null | undefined): ParseResult 
     const product = p.p;
     if (typeof product !== 'string' || !PRODUCT_ORDER.includes(product as ProductId)) throw new Error('product');
     const s = defaultState(product as ProductId);
-    s.displayUnits = p.u === 1 ? 'imperial' : 'metric';
+    s.displayUnits = p.un === 'm' ? 'metric' : 'imperial';
     s.locale = 'en'; // older links may carry 'ko' (DL-57)
     const r = arr(p.r, 3);
     s.room = { widthM: num(r[0]), depthM: num(r[1]), heightM: num(r[2]) };

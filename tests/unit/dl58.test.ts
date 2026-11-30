@@ -4,7 +4,7 @@ import { defaultState } from '../../src/domain/schema';
 import { swingPose, T_IMPACT, T_TOP } from '../../src/domain/swing';
 
 describe('DL-58', () => {
-  it('Reset puts every input back to the defaults in one undo step, keeping product and units', () => {
+  it('Reset puts every input back to the defaults in one undo step, keeping the product; units go back to ft/in (DL-67)', () => {
     const st = usePlanner.getState();
     st.setProduct('N2');
     st.setUnits('metric');
@@ -13,7 +13,7 @@ describe('DL-58', () => {
     const s = usePlanner.getState().state;
     const d = defaultState('N2');
     expect(s.product).toBe('N2');
-    expect(s.displayUnits).toBe('metric');
+    expect(s.displayUnits).toBe('imperial');
     expect(s.room).toEqual(d.room);
     expect(s.tee).toEqual(d.tee);
     usePlanner.getState().undo();

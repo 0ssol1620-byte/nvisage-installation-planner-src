@@ -11,7 +11,15 @@ import { SCENE } from './colors';
 /** Estimated clubhead path, coloured backswing → follow-through, with the highest point marked. */
 export function SwingArc({ layout }: { layout: Layout }) {
   const { points, colors } = useMemo(() => {
-    const s = layout.golfer.samples;
+    // the drawn arc ends at the follow-through's highest point (DL-67): after it the golfer only lets the club
+    // fold down behind the back, and drawing that drop hooked the end of the line back on itself. The checks still
+    // use every sample.
+    const all = layout.golfer.samples;
+    let end = all.length - 1;
+    for (let i = 0, best = -Infinity; i < all.length; i++) {
+      if (all[i]!.t > T_IMPACT && all[i]!.head[1] > best) { best = all[i]!.head[1]; end = i; }
+    }
+    const s = all.slice(0, end + 1);
     const back = new THREE.Color('#8FD3FF');
     const thru = new THREE.Color(SCENE.brand);
     return {
