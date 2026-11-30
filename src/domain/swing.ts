@@ -200,6 +200,22 @@ function phaseAngles(s: Setup, t: number): { alpha: number; hinge: number } {
 const inPlane = (s: Setup, r: number, ang: number): Vec3 =>
   add(s.C, add(mul(s.e1, r * Math.cos(ang)), mul(s.e2, r * Math.sin(ang))));
 
+/** Shoulder and hip turn (rad, + = toward target) and the shoulder points for arm angle α at time t. */
+function turnsAt(s: Setup, t: number, alpha: number): { shoulderTurn: number; hipTurn: number; leadShoulder: Vec3; trailShoulder: Vec3 } {
+  const rel = alpha - s.alphaImpact;
+  const impactOpen = rad(18) * smooth(T_TOP, T_IMPACT, t) * (1 - smooth(T_IMPACT, T_FINISH, t) * 0.2);
+  // The arms stay in front of the chest: early in the backswing (and late in the follow-through) the shoulders
+  // turn as fast as the hands travel round, then saturate while the arms lift (DL-59). A fixed 0.6 ratio let the
+  // hands run round the body ahead of the chest, so the arms folded into the torso mid-backswing.
+  const turn = rel < 0 ? -rad(95) * Math.tanh(-rel / rad(95)) : rad(100) * Math.tanh(rel / rad(100));
+  const shoulderTurn = turn + (t > T_TOP ? impactOpen * (rel < 0 ? 1 : 0.4) : 0);
+  const hipTurn = Math.max(rad(-45), Math.min(rad(80), 0.5 * shoulderTurn + (t > T_TOP ? rad(25) * smooth(T_TOP, T_FINISH, t) : 0)));
+  const shOff: Vec3 = [0, 0, -s.B.shoulderHalf];
+  const leadShoulder = add(s.C, rotate(shOff, s.spineAxis, shoulderTurn));
+  const trailShoulder = add(s.C, rotate(mul(shOff, -1), s.spineAxis, shoulderTurn));
+  return { shoulderTurn, hipTurn, leadShoulder, trailShoulder };
+}
+
 /** Club-only kinematics (cheap; used for the arc and clearance checks). */
 export function clubAt(heightM: number, clubId: ClubId, t: number): { hands: Vec3; head: Vec3; gripEnd: Vec3; shaftDir: Vec3 } {
   const s = setupOf(heightM, clubId);
@@ -216,10 +232,7 @@ export function swingPose(heightM: number, clubId: ClubId, t: number): SwingPose
   const { alpha } = phaseAngles(s, t);
   const club = clubAt(heightM, clubId, t);
 
-  const rel = alpha - s.alphaImpact;
-  const impactOpen = rad(18) * smooth(T_TOP, T_IMPACT, t) * (1 - smooth(T_IMPACT, T_FINISH, t) * 0.2);
-  const shoulderTurn = Math.max(rad(-95), Math.min(rad(100), 0.6 * rel)) + (t > T_TOP ? impactOpen * (rel < 0 ? 1 : 0.4) : 0);
-  const hipTurn = Math.max(rad(-45), Math.min(rad(80), 0.5 * shoulderTurn + (t > T_TOP ? rad(25) * smooth(T_TOP, T_FINISH, t) : 0)));
+  const { shoulderTurn, hipTurn, leadShoulder, trailShoulder } = turnsAt(s, t, alpha);
 
   const up: Vec3 = [0, 1, 0];
   const pelvis = s.hipCentre;
@@ -230,9 +243,6 @@ export function swingPose(heightM: number, clubId: ClubId, t: number): SwingPose
   // chest: spine tilts slightly toward the trail side at the top, posture held
   const axis = s.spineAxis;
   const C = s.C;
-  const shOff: Vec3 = [0, 0, -B.shoulderHalf];
-  const leadShoulder = add(C, rotate(shOff, axis, shoulderTurn));
-  const trailShoulder = add(C, rotate(mul(shOff, -1), axis, shoulderTurn));
   const neck = add(C, mul(axis, B.neck * 0.6));
   // the head stays still with the eyes on the ball while the shoulders turn under it, and through impact
   // (also on an upward blow); it only releases toward the target once the ball has gone (DL-58)
