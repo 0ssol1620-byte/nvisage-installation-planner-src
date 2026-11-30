@@ -203,7 +203,7 @@ function CameraRig({ preset, layout, resetCounter, product }: { preset: CameraPr
   }, [preset, W, D, H, size.width, size.height]);
 
   // Intentionally keyed on preset/reset/product only: editing a dimension must not yank the
-  // camera away from where the user orbited to. "Reset camera" re-frames on the current layout.
+  // camera away from where the user orbited to. The toolbar Reset (DL-66) re-frames on the default layout.
   const aspect = size.width / Math.max(1, size.height);
   const frozenFit = useMemo(() => fitCamera(setupBox(layout), aspect), [key, aspect > 1]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => invalidate(), [key, invalidate]);

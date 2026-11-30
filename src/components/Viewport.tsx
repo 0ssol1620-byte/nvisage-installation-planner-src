@@ -52,7 +52,7 @@ export function Viewport({ layout, checks }: { layout: Layout | null; checks: Do
   const state = usePlanner((s) => s.state);
   const plan2d = usePlanner((s) => s.plan2d);
   const resetCounter = usePlanner((s) => s.cameraResetCounter);
-  const { setCamera, setPlan2d, toggleLayer, resetCameraTick } = usePlanner();
+  const { setCamera, setPlan2d, toggleLayer } = usePlanner();
   const [contextLost, setContextLost] = useState(false);
   const [, setModelKind] = useState<'preview' | 'envelope' | null>(null);
   const labelElements = useRef(new Map<string, HTMLElement>()).current;
@@ -139,7 +139,6 @@ export function Viewport({ layout, checks }: { layout: Layout | null; checks: Do
           ))}
           <button type="button" aria-pressed={!show3d} onClick={() => setPlan2d(true)}>{t('view.plan2d')}</button>
         </div>
-        {show3d && <button type="button" className="btn btn--ghost btn--sm" onClick={resetCameraTick}>{t('view.reset')}</button>}
       </div>
 
       <div className="viewport__stage" ref={stageRef}>

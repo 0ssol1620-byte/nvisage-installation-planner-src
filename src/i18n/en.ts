@@ -51,7 +51,6 @@ export const en: Messages = {
   'view.side': 'Side',
   'view.front': 'Front',
   'view.plan2d': '2D plan',
-  'view.reset': 'Reset camera',
   'layer.dimensions': 'Dimensions',
   'layer.maxArea': 'Hitting area',
   'layer.footprint': 'Installation space',

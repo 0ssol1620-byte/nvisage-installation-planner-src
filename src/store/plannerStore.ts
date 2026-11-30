@@ -30,7 +30,6 @@ type Actions = {
   setCamera: (c: CameraPreset) => void;
   toggleLayer: (l: LayerId) => void;
   setPlan2d: (on: boolean) => void;
-  resetCameraTick: () => void;
   /** every input back to the defaults for the current product (one undo step; units and view kept) */
   resetAll: () => void;
   undo: () => void;
@@ -141,7 +140,6 @@ export const usePlanner = create<Store>((set) => {
     toggleLayer: (l) =>
       update((s) => ({ ...s, view: { ...s.view, layers: { ...s.view.layers, [l]: !s.view.layers[l] } } })),
     setPlan2d: (plan2d) => set({ plan2d }),
-    resetCameraTick: () => set((st) => ({ cameraResetCounter: st.cameraResetCounter + 1 })),
     resetAll: () => {
       lastEdit = 0;
       update((s) => ({ ...defaultState(s.product), displayUnits: s.displayUnits, view: s.view }));
