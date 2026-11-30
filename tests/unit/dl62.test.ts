@@ -20,7 +20,7 @@ describe('DL-62', () => {
     s = selectEnclosure(s, tall.id);
     s.enclosure = { ...s.enclosure, depthIn: Math.max(...tall.depthsIn) };
     const key = (st: typeof s) => evaluate(st, PRODUCTS.N1).checks.find((c) => c.id === 'sensor-vs-enclosure')?.messageKey;
-    expect(key(s)).toBe('check.sensorVsEnclosure.failAbove');
+    expect(key(s)).toBe('check.sensorVsEnclosure.passAbove');
     const L = computeLayout(s, PRODUCTS.N1);
     if (L.kind !== 'overhead' || !L.enclosure) throw new Error('layout');
     const drop = s.room.heightM - (L.enclosure.topY - L.enclosure.pipeOdM) + 0.01;

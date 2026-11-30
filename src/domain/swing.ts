@@ -165,6 +165,27 @@ function herm(keys: Keys, t: number): number[] {
   const h11 = u ** 3 - u ** 2;
   return v0.map((a, q) => h00 * a + h10 * h * m0[q]! + h01 * v1[q]! + h11 * h * m1[q]!);
 }
+/** Monotone cubic (Fritsch–Carlson): smooth, no overshoot past the keys (holds the ends outside them). */
+function mono(keys: [number, number][], t: number): number {
+  const n = keys.length;
+  if (t <= keys[0]![0]) return keys[0]![1];
+  if (t >= keys[n - 1]![0]) return keys[n - 1]![1];
+  const d = keys.slice(1).map(([tb, vb], i) => (vb - keys[i]![1]) / (tb - keys[i]![0]));
+  const m = keys.map((_, i) => {
+    if (i === 0 || i === n - 1) return 0;
+    const a = d[i - 1]!, b = d[i]!;
+    if (a * b <= 0) return 0;
+    const ha = keys[i]![0] - keys[i - 1]![0], hb = keys[i + 1]![0] - keys[i]![0];
+    return (3 * (ha + hb)) / ((2 * hb + ha) / a + (hb + 2 * ha) / b);
+  });
+  let i = 0;
+  while (t > keys[i + 1]![0]) i++;
+  const [t0, v0] = keys[i]!;
+  const [t1, v1] = keys[i + 1]!;
+  const h = t1 - t0;
+  const u = (t - t0) / h;
+  return (2 * u ** 3 - 3 * u ** 2 + 1) * v0 + (u ** 3 - 2 * u ** 2 + u) * h * m[i]! + (-2 * u ** 3 + 3 * u ** 2) * v1 + (u ** 3 - u ** 2) * h * m[i + 1]!;
+}
 const herm1 = (keys: [number, number][], t: number) => herm(keys.map(([a, b]) => [a, [b]] as [number, number[]]), t)[0]!;
 
 /** Chest frame: forward (toward the ball at address), up the spine, toward the lead side. */
@@ -196,8 +217,12 @@ type Setup = {
   keys: {
     turn: [number, number][]; hip: [number, number][]; bend: [number, number][]; tilt: [number, number][];
     shift: Keys; arm: Keys; reach: [number, number][]; shaftDir: Keys;
+    /** club head on the swing plane: in-plane angle of the shaft and the head's distance off the plane */
+    phi: [number, number][]; off: [number, number][];
   };
   e2: Vec3;
+  /** swing plane at address: through the ball, along the shaft (e1) and the target line (e2) */
+  plane: { O: Vec3; e1: Vec3; e2: Vec3; N: Vec3 };
 };
 
 const setupCache = new Map<string, Setup>();
@@ -276,11 +301,11 @@ function setupOf(heightM: number, clubId: ClubId): Setup {
 
   // lead arm in the chest frame (forward, up, lead side) and its reach (× straight-arm length)
   const armKeys: Keys = [
-    [P.P1, a1], [P.P2, [0.66, -0.66, -0.36]], [P.P3, [0.62, -0.12, -0.78]], [P.P4, [0.52, 0.3, -0.8]], [P.P5, [0.6, -0.1, -0.79]],
-    [P.P6, [0.6, -0.55, -0.58]], [P.P7, a7], [P.P8, [0.72, -0.6, -0.36]], [P.P9, [0.72, -0.25, -0.2]], [P.P95, [0.35, 0.55, -0.2]],
-    [P.P10, [-0.25, 0.85, -0.2]], [P.R, [-0.3, 0.72, -0.05]],
+    [P.P1, a1], [P.P2, [0.66, -0.66, -0.36]], [P.P3, [0.62, -0.12, -0.78]], [P.P4, [0.52, 0.3, -0.8]], [P.P5, [0.66, -0.1, -0.74]],
+    [P.P6, [0.76, -0.5, -0.42]], [P.P7, a7], [P.P8, [0.72, -0.6, -0.36]], [P.P9, [0.72, -0.25, -0.2]], [P.P95, [0.35, 0.55, -0.2]],
+    [P.P10, [0.33, 0.9, -0.27]], [P.R, [0.4, 0.9, -0.17]],
   ];
-  const reach: [number, number][] = [[P.P1, r1], [P.P2, 0.95], [P.P4, 0.97], [P.P6, 0.98], [P.P7, r7], [P.P8, 0.92], [P.P9, 0.74], [P.P95, 0.62], [P.P10, 0.55], [P.R, 0.5]];
+  const reach: [number, number][] = [[P.P1, r1], [P.P2, 0.95], [P.P4, 0.97], [P.P6, 0.98], [P.P7, r7], [P.P8, 0.92], [P.P9, 0.74], [P.P95, 0.62], [P.P10, 0.58], [P.R, 0.5]];
   // shaft direction (world: the golfer faces +X, target −Z): parallel to the ground at P2/P6/P8, up at P3/P5/P9
   const shaftDir: Keys = [
     [P.P1, s1], [P.P2, norm([0.22, -0.06, 1])], [P.P3, norm([-0.35, 0.93, 0.12])], [P.P4, club.topShaft], [P.P5, norm([-0.35, 0.9, -0.2])],
@@ -289,7 +314,23 @@ function setupOf(heightM: number, clubId: ClubId): Setup {
   ];
   const tgt: Vec3 = [0, 0, -1];
   const e2 = norm(sub(tgt, mul(s1, dot(tgt, s1))));
-  const s: Setup = { B, club, k, arm, shaft, pelvis0, ankles, keys: { turn, hip, bend, tilt, shift, arm: armKeys, reach, shaftDir }, e2 };
+  const N = norm(cross(s1, e2));
+  const s: Setup = {
+    B, club, k, arm, shaft, pelvis0, ankles, keys: { turn, hip, bend, tilt, shift, arm: armKeys, reach, shaftDir, phi: [], off: [] }, e2,
+    plane: { O: ball, e1: s1, e2, N },
+  };
+  // the club is driven through the swing plane: the shaft's in-plane angle and the head's distance off the plane
+  // are interpolated (monotone, no overshoot) between the keyed shaft directions, so the head runs a smooth arc
+  let prev = 0;
+  for (const [t, v] of shaftDir) {
+    const sk = v as Vec3;
+    let phi = Math.atan2(dot(sk, e2), dot(sk, s1));
+    while (phi - prev > Math.PI) phi -= 2 * Math.PI;
+    while (phi - prev < -Math.PI) phi += 2 * Math.PI;
+    prev = phi;
+    s.keys.phi.push([t, phi]);
+    s.keys.off.push([t, dot(sub(add(bodyAt(s, t).hands, mul(sk, shaft)), ball), N)]);
+  }
   setupCache.set(key, s);
   return s;
 }
@@ -304,15 +345,21 @@ function bodyAt(s: Setup, t: number) {
   const leadShoulder = add(C, mul(fr.Ld, s.B.shoulderHalf));
   const trailShoulder = sub(C, mul(fr.Ld, s.B.shoulderHalf));
   const hands = add(leadShoulder, mul(norm(fromChest(fr, herm(K.arm, t))), herm1(K.reach, t) * s.arm));
-  const shaftDir = norm(herm(K.shaftDir, t) as Vec3);
-  return { fr, pelvis, C, leadShoulder, trailShoulder, hands, shaftDir, shoulderTurn: rad(turnDeg), hipTurn: rad(herm1(K.hip, t)) };
+  return { fr, pelvis, C, leadShoulder, trailShoulder, hands, shoulderTurn: rad(turnDeg), hipTurn: rad(herm1(K.hip, t)) };
 }
 
 /** Club-only kinematics (used for the arc and the clearance checks): the club the figure swings. */
 export function clubAt(heightM: number, clubId: ClubId, t: number): { hands: Vec3; head: Vec3; gripEnd: Vec3; shaftDir: Vec3 } {
   const s = setupOf(heightM, clubId);
-  const { hands, shaftDir } = bodyAt(s, t);
-  return { hands, head: add(hands, mul(shaftDir, s.shaft)), gripEnd: sub(hands, mul(shaftDir, 0.1)), shaftDir };
+  const { hands } = bodyAt(s, t);
+  // head on the sphere |head − hands| = shaft at the keyed distance off the plane, at the keyed in-plane angle
+  const { O, e1, e2, N } = s.plane;
+  const delta = dot(sub(hands, O), N) - mono(s.keys.off, t);
+  const rho = Math.sqrt(Math.max(0, s.shaft * s.shaft - delta * delta));
+  const phi = mono(s.keys.phi, t);
+  const head = add(sub(hands, mul(N, delta)), add(mul(e1, rho * Math.cos(phi)), mul(e2, rho * Math.sin(phi))));
+  const shaftDir = norm(sub(head, hands));
+  return { hands, head, gripEnd: sub(hands, mul(shaftDir, 0.1)), shaftDir };
 }
 
 export function swingPose(heightM: number, clubId: ClubId, t: number): SwingPose {
@@ -342,14 +389,26 @@ export function swingPose(heightM: number, clubId: ClubId, t: number): SwingPose
   // arms fold in the finish
   const poleLead: Vec3 = norm(add(mul(axis, -1), mul(fr.Ld, 0.3)));
   const fold = smooth(T_IMPACT + 0.04, T_REST, t);
-  const poleTrail: Vec3 = norm(add(mul(axis, -1), mul(fr.Ld, -0.5 * (1 - fold) + 0.6 * fold)));
+  const poleTrail: Vec3 = norm(add(add(mul(axis, -1 + 0.6 * fold), mul(fr.Ld, -0.5 * (1 - fold) + 0.3 * fold)), mul(fr.F, 1.0 * fold)));
   const leadElbow = ik(leadShoulder, leadHand, armL1, armL2, poleLead);
   const trailElbow = ik(trailShoulder, trailHand, armL1, armL2, poleTrail);
 
   // legs: ankles planted; the trail heel releases and the trail foot rolls onto the toe in the finish
-  const release = smooth(T_IMPACT, T_FINISH, t);
+  // trail foot (DL-64): after impact it pivots on the toe — the heel rises until the foot stands almost on its
+  // tip, and it turns with the hips so the laces face the target — and the trail knee follows toward the lead knee
+  const release = smooth(T_IMPACT - 0.01, T_FINISH, t);
   const leadAnkle = s.ankles.lead;
-  const trailAnkle: Vec3 = add(s.ankles.trail, [0.04 * release * B.h, 0.035 * release * B.h, -0.06 * release * B.h]);
+  const footRun = B.footLen * 0.72;
+  const footRise = B.ankleY - 0.012;
+  const lf = Math.hypot(footRun, footRise);
+  const a0 = Math.atan2(footRise, footRun);
+  const head0 = 0.25;
+  const heading = head0 + (-1.2 - head0) * release;
+  const h0: Vec3 = [Math.cos(head0), 0, Math.sin(head0)];
+  const hNow: Vec3 = [Math.cos(heading), 0, Math.sin(heading)];
+  const toePivot: Vec3 = add(add(s.ankles.trail, mul(h0, footRun)), [0.015 * release * B.h, -s.ankles.trail[1] + 0.012, -0.04 * release * B.h]);
+  const pitch = a0 + rad(72) * release;
+  const trailAnkle: Vec3 = add(toePivot, add(mul(hNow, -lf * Math.cos(pitch)), [0, lf * Math.sin(pitch), 0]));
   const kneePole: Vec3 = [1, 0, 0];
   const leadKnee = ik(leadHip, leadAnkle, B.thigh, B.shank, rotate(kneePole, up, hipTurn * 0.3 - 0.15));
   const trailKnee = ik(trailHip, trailAnkle, B.thigh, B.shank, rotate(kneePole, up, hipTurn * 0.6 + 0.15));
@@ -359,7 +418,7 @@ export function swingPose(heightM: number, clubId: ClubId, t: number): SwingPose
     pelvis, chest: add(C, mul(axis, -B.spine * 0.32)), neck, head,
     leadShoulder, trailShoulder, leadElbow, trailElbow, leadHand, trailHand,
     leadHip, trailHip, leadKnee, trailKnee, leadAnkle, trailAnkle,
-    leadToe: toe(leadAnkle, -0.35), trailToe: toe(trailAnkle, 0.25 + release * 0.6, 0),
+    leadToe: toe(leadAnkle, -0.35), trailToe: toePivot,
     gripEnd: club.gripEnd, clubHead: club.head, shaftDir: club.shaftDir,
     faceDir: norm(cross(club.shaftDir, s.e2)),
     shoulderTurn, hipTurn, spineAxis: axis,

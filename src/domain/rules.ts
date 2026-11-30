@@ -286,11 +286,12 @@ function overheadChecks(state: PlannerStateV1, spec: OverheadSpec, L: OverheadLa
     const z0 = sz - d / 2;
     const z1 = sz + d / 2;
     const inside = z1 > enc.minZ && z0 < enc.maxZ;
-    // above the top fabric: the camera would look through it; crossing the top frame: physical clash
-    const above = inside && bottom >= frameBottom;
-    const crossesTop = inside && !above && top > frameBottom;
-    const crossesFront = z0 < enc.maxZ && z1 > enc.maxZ && top > frameBottom && bottom < enc.topY;
-    const key = above ? 'failAbove' : crossesTop || crossesFront ? 'failFrame' : inside ? 'passInside' : 'pass';
+    // on the ceiling above the enclosure (the top left open under the cameras) or hung inside below the top
+    // frame are both installable (owner decision DL-64); the sensor body may not touch the frame bars
+    const clearAbove = bottom >= enc.topY - GEOMETRY_EPSILON_M;
+    const clearBelow = top <= frameBottom + GEOMETRY_EPSILON_M;
+    const crossesFront = z0 < enc.maxZ && z1 > enc.maxZ && !clearAbove && !clearBelow;
+    const key = inside && !clearAbove && !clearBelow ? 'failFrame' : crossesFront ? 'failFrame' : inside ? (clearAbove ? 'passAbove' : 'passInside') : 'pass';
     out.push({
       id: 'sensor-vs-enclosure', category: 'sensor', status: key.startsWith('fail') ? 'FAIL' : 'PASS',
       messageKey: `check.sensorVsEnclosure.${key}`, params: { by: top - frameBottom }, confidence: 'geometric', boxes: [sensorBox(L)],

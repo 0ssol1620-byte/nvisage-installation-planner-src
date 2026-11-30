@@ -201,7 +201,7 @@ export const en: Messages = {
   'check.sensorVsEnclosure.pass': 'Sensor hangs clear of the enclosure frame.',
   'check.sensorVsEnclosure.passInside': 'Sensor hangs inside the enclosure, below the top frame.',
   'check.sensorVsEnclosure.failFrame': (p, f) => `Sensor body overlaps the enclosure top frame by ${f.len(n(p.by))}. Lower the sensor (Advanced → Sensor drop below ceiling) or move the tee.`,
-  'check.sensorVsEnclosure.failAbove': 'Sensor is above the enclosure top fabric, which would block the cameras. Mount it inside the enclosure below the top frame (Advanced → Sensor drop below ceiling).',
+  'check.sensorVsEnclosure.passAbove': 'Sensor is on the ceiling above the enclosure, clear of the top frame. Leave the enclosure top open (or cut an opening) under the sensor so the cameras see the hitting area.',
 
   'check.swingCeiling.pass': (p, f) => `Club top reaches ${f.len(n(p.top))} — ${f.len(n(p.margin))} below the ceiling (${f.len(n(p.h))} golfer, ${p.club}).`,
   'check.swingCeiling.caution': (p, f) => `Tight: the club top comes within ${f.len(n(p.margin))} of the ceiling. Test with slow swings.`,
@@ -361,7 +361,7 @@ export const en: Messages = {
   'issue.tee-in-room': 'Tee outside the room',
   'issue.mat-in-room': 'Mat outside the room',
   'issue.tee-vs-screen': 'Screen → tee under the safe minimum',
-  'issue.sensor-enclosure-low': 'the sensor would sit on the enclosure roof, and this enclosure is too low to hang it inside (Advanced → Sensor drop)',
+  'issue.sensor-enclosure-low': 'the sensor would touch the enclosure frame, and this enclosure is too low to hang it inside (Advanced → Sensor drop)',
   'issue.screen-fit': 'Screen size',
   'issue.enclosure-width': 'Enclosure width',
   'issue.enclosure-height': 'Enclosure height',

@@ -85,6 +85,8 @@ type Rest = {
   local: Map<THREE.Bone, { q: THREE.Quaternion; p: THREE.Vector3; s: THREE.Vector3 }>;
   len: Record<string, number>;
   ankleH: number;
+  /** foot pitch (toe below ankle, rad) of the pose the rest was set up from: the flat-foot reference */
+  footPitch0: { L: number; R: number };
 };
 
 export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club: ClubId; onReady?: () => void }) {
@@ -112,6 +114,23 @@ export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club
     });
     return { root: r, bones: map };
   }, [gltf.scene, mats]);
+
+  // torso surface samples (≈900 vertices of the chest, belly and hips) used to keep the arms outside the body
+  const torsoIdx = useMemo(() => {
+    const list: { m: THREE.SkinnedMesh; i: number }[] = [];
+    root.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh) return;
+      const si = m.geometry.attributes.skinIndex!, sw = m.geometry.attributes.skinWeight!;
+      for (let i = 0; i < si.count; i++) {
+        let best = 0, bw = 0;
+        for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } }
+        if (/Spine|Pelvis|Neck$/.test(m.skeleton.bones[best]!.name)) list.push({ m, i });
+      }
+    });
+    const stride = Math.max(1, Math.floor(list.length / 900));
+    return list.filter((_, k) => k % stride === 0);
+  }, [root]);
 
   const s = heightM / FIGURE_H; // cm → metres at the golfer's height
   const rest = useRef<Rest | null>(null);
@@ -221,6 +240,10 @@ export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club
         L_hand: d('L_Hand', 'L_Finger2'), R_hand: d('R_Hand', 'R_Finger2'),
       },
       ankleH: pos.get('L_Foot')!.y - Math.min(pos.get('L_Toe0')!.y, pos.get('L_Foot')!.y) + Math.max(0, pos.get('L_Toe0')!.y),
+      footPitch0: {
+        L: Math.atan2(-(pose.leadToe[1] - pose.leadAnkle[1]), Math.hypot(pose.leadToe[0] - pose.leadAnkle[0], pose.leadToe[2] - pose.leadAnkle[2])),
+        R: Math.atan2(-(pose.trailToe[1] - pose.trailAnkle[1]), Math.hypot(pose.trailToe[0] - pose.trailAnkle[0], pose.trailToe[2] - pose.trailAnkle[2])),
+      },
     };
   };
 
@@ -273,6 +296,52 @@ export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club
     const upN = spineUp.clone().normalize();
 
     const shaft = tv(p.shaftDir).normalize();
+    // the figure's own torso surface this frame (sampled vertices + normals): an arm that would pass through it
+    // swings its elbow out, and failing that the shoulder comes forward (DL-64)
+    const ks = heightM / 1.75;
+    const tp: THREE.Vector3[] = [];
+    const tn: THREE.Vector3[] = [];
+    {
+      const acc = new THREE.Matrix4();
+      const bmx = new THREE.Matrix4();
+      for (const { m, i } of torsoIdx) {
+        const v = V();
+        m.getVertexPosition(i, v);
+        tp.push(v.applyMatrix4(m.matrixWorld).applyMatrix4(inv));
+        const si = m.geometry.attributes.skinIndex!, sw = m.geometry.attributes.skinWeight!;
+        acc.elements.fill(0);
+        for (let k = 0; k < 4; k++) {
+          const w = sw.getComponent(i, k);
+          if (!w) continue;
+          const bi = si.getComponent(i, k);
+          bmx.multiplyMatrices(m.skeleton.bones[bi]!.matrixWorld, m.skeleton.boneInverses[bi]!);
+          for (let e = 0; e < 16; e++) acc.elements[e]! += w * bmx.elements[e]!;
+        }
+        const n = V().fromBufferAttribute(m.geometry.attributes.normal as THREE.BufferAttribute, i)
+          .transformDirection(m.bindMatrix).transformDirection(acc).transformDirection(m.bindMatrixInverse)
+          .transformDirection(m.matrixWorld).transformDirection(inv);
+        tn.push(n);
+      }
+    }
+    /** How far (m) an arm (shoulder S, elbow E, wrist W) reaches into the torso surface; 0 when clear. */
+    const pen = (S: THREE.Vector3, E: THREE.Vector3, W: THREE.Vector3) => {
+      let worst = 0;
+      const test = (q: THREE.Vector3, rad: number) => {
+        if (q.distanceTo(S) < 0.1 * ks) return;
+        let bd = Infinity, bi = -1;
+        for (let i = 0; i < tp.length; i++) {
+          const d = q.distanceToSquared(tp[i]!);
+          if (d < bd) { bd = d; bi = i; }
+        }
+        if (bi < 0 || bd > 0.2 * 0.2) return;
+        const sdf = sub(q, tp[bi]!).dot(tn[bi]!);
+        worst = Math.max(worst, rad * ks - sdf);
+      };
+      for (let a = 0; a <= 1.0001; a += 0.1) test(S.clone().lerp(E, a), 0.048);
+      for (let a = 0; a <= 1.0001; a += 0.125) test(E.clone().lerp(W, a), 0.04 - 0.008 * a);
+      return worst;
+    };
+
     for (const [sd, j] of [['L', lead], ['R', trail]] as [Side, typeof lead][]) {
       const up = `${sd}_UpperArm`, lo = `${sd}_Forearm`, hd = `${sd}_Hand`;
       // the grip sits in the palm: the wrist is a hand-length back from the shaft, toward the elbow
@@ -299,8 +368,33 @@ export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club
       const dq = new THREE.Quaternion().setFromUnitVectors(sub(S0, Cl).normalize(), sub(S1, Cl).normalize());
       cb.quaternion.copy(spaceQuat(cb.parent!).invert().multiply(dq.multiply(spaceQuat(cb))));
       cb.updateMatrixWorld(true);
-      const S = spacePos(bones.get(B(up))!);
-      const E = ik(S, W, r.len[`${sd}_up`]!, r.len[`${sd}_lo`]!, sub(j.el, S));
+      let S = spacePos(bones.get(B(up))!);
+      let E = ik(S, W, r.len[`${sd}_up`]!, r.len[`${sd}_lo`]!, sub(j.el, S));
+      if (pen(S, E, W) > 0.004) {
+        // swing the elbow round the shoulder–wrist line (smallest turn that clears), then bring the shoulder forward
+        const axis = sub(W, S).normalize();
+        const off = sub(E, S);
+        let best = { e: E, p: pen(S, E, W), a: 0 };
+        for (let deg = 5; deg <= 120 && best.p > 0.004; deg += 5) {
+          for (const sgn of [1, -1]) {
+            const e = S.clone().add(off.clone().applyAxisAngle(axis, (sgn * deg * Math.PI) / 180));
+            const pp = pen(S, e, W);
+            if (pp < best.p - 1e-4) best = { e, p: pp, a: deg };
+            if (pp <= 0.004) break;
+          }
+        }
+        E = best.e;
+        if (best.p > 0.004) {
+          for (let k = 1; k <= 8 && pen(S, E, W) > 0.004; k++) {
+            const S2 = S.clone().addScaledVector(chestFwd, 0.01 * ks);
+            const dq = new THREE.Quaternion().setFromUnitVectors(sub(S, Cl).normalize(), sub(S2, Cl).normalize());
+            cb.quaternion.copy(spaceQuat(cb.parent!).invert().multiply(dq.multiply(spaceQuat(cb))));
+            cb.updateMatrixWorld(true);
+            S = spacePos(bones.get(B(up))!);
+            E = ik(S, W, r.len[`${sd}_up`]!, r.len[`${sd}_lo`]!, sub(E, S));
+          }
+        }
+      }
       const pitRest = R(up).clone().add(R(hd)).multiplyScalar(0.5).sub(R(lo));
       const pit = S.clone().add(W).multiplyScalar(0.5).sub(E);
       if (pit.lengthSq() < 1e-8) pit.copy(sub(S, j.el));
@@ -321,9 +415,21 @@ export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club
       if (pit.lengthSq() < 1e-8) pit.copy(sub(H, j.knee));
       aimBone(th, sub(R(ca), R(th)), pitRest, sub(K, H), pit);
       aimBone(ca, sub(R(ft), R(ca)), pitRest, sub(A, K), pit);
+      // foot: heading from the pose, pitch = the pose's pitch above its flat (address) pitch added to the rest pitch,
+      // so a heel lift (trail foot onto the toe) shows; a flat foot keeps the bind-pose pitch
       const toeRest = sub(R(`${sd}_Toe0`), R(ft));
-      const toe = sub(j.toe, j.ankle).setY(toeRest.y * (toe0Scale(toeRest, sub(j.toe, j.ankle))));
-      aimBone(ft, toeRest, V().set(0, 1, 0), toe, V().set(0, 1, 0));
+      const d = sub(j.toe, j.ankle);
+      const flat = Math.hypot(d.x, d.z) || 1e-6;
+      const lift = Math.atan2(-d.y, flat) - (sd === 'L' ? r.footPitch0.L : r.footPitch0.R);
+      const restRun = Math.hypot(toeRest.x, toeRest.z);
+      const restPitch = Math.atan2(-toeRest.y, restRun);
+      const lr = toeRest.length();
+      // the pose lifts from its flat pitch to vertical; the figure's foot goes from its rest pitch to 85° (on the toe)
+      const p0 = sd === 'L' ? r.footPitch0.L : r.footPitch0.R;
+      const frac = Math.max(0, Math.min(1, lift / (Math.PI / 2 - p0)));
+      const pitch = restPitch + frac * ((85 * Math.PI) / 180 - restPitch);
+      const toe = V().set(d.x / flat, 0, d.z / flat).multiplyScalar(lr * Math.cos(pitch)).setY(-lr * Math.sin(pitch));
+      aimBone(ft, toeRest, V().set(0, 1, 0), toe, V().set(0, 1, 0).addScaledVector(V().set(d.x / flat, 0, d.z / flat), -Math.sin(Math.max(0, lift))));
     }
   };
 
@@ -357,12 +463,6 @@ export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club
   );
 }
 
-/** Keeps the foot's rest pitch: scales the target's vertical part so heel-to-toe drops like the bind pose. */
-function toe0Scale(rest: THREE.Vector3, target: THREE.Vector3): number {
-  const restFlat = Math.hypot(rest.x, rest.z) || 1;
-  const tFlat = Math.hypot(target.x, target.z) || 1;
-  return tFlat / restFlat;
-}
 
 useGLTF.preload(golferUrl);
 useTexture.preload(TEXTURE_URLS);

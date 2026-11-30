@@ -29,22 +29,21 @@ describe('DL-63 screen → tee minimum', () => {
   });
 });
 
-describe('DL-63 sensor follows the tee into an enclosure', () => {
-  it('a low enclosure cannot take the sensor inside, and the drag says why', () => {
-    // N2 sensor is 1 m in front of the tee: a deep but 9 ft class enclosure
+describe('DL-63/64 sensor and enclosure', () => {
+  it('on the ceiling above an enclosure is installable (top left open under the sensor)', () => {
     let s = defaultState('N2');
     s.room = { widthM: 5, depthM: 8, heightM: 2.95 };
-    s = selectEnclosure(s, 'PRO-8 x 10.5');
-    s.enclosure = { ...s.enclosure, depthIn: 129.5 };
-    s.tee = { ...s.tee, zM: 5.0 };
-    const hang = insideHang(s)!;
-    expect(hang.fits).toBe(false);
-    expect(moveTee(s, { ...s.tee, zM: 3.6 }).blocked).toBe('sensor-enclosure-low');
+    s = selectEnclosure(s, 'CURVED-9 x 14');
+    s.enclosure = { ...s.enclosure, depthIn: 105.5 };
+    s.tee = { ...s.tee, zM: 3.55 };
+    expect(check(s, 'sensor-vs-enclosure').messageKey).toBe('check.sensorVsEnclosure.passAbove');
+    expect(check(s, 'sensor-vs-enclosure').status).toBe('PASS');
+    expect(insideHang(s)!.fits).toBe(false); // a 9 ft enclosure is too low to hang it inside
   });
 
-  it('a tall enclosure: the sensor hangs inside (below the frame, within the mount range) and back out', () => {
+  it('a sensor that would touch the top frame hangs inside a tall enclosure, within the mount range', () => {
     let s = defaultState('N1');
-    s.room = { widthM: 5.5, depthM: 8, heightM: 3.3 };
+    s.room = { widthM: 5.5, depthM: 8, heightM: 3.18 };
     s = selectEnclosure(s, 'PRO-10 x 13');
     s.enclosure = { ...s.enclosure, depthIn: 129.5 };
     s.tee = { ...s.tee, zM: 4.6 };
@@ -55,8 +54,6 @@ describe('DL-63 sensor follows the tee into an enclosure', () => {
     expect(inside.sensor.mountDropM).toBeGreaterThan(0);
     expect(check(inside, 'sensor-vs-enclosure').messageKey).toBe('check.sensorVsEnclosure.passInside');
     expect(check(inside, 'sensor-mount-height').status).toBe('PASS');
-    const back = moveTee(inside, { ...s.tee, zM: 4.6 });
-    expect(back.state?.sensor.mountDropM ?? -1).toBeGreaterThanOrEqual(0);
-    expect(back.blocked).toBeNull();
+    expect(moveTee(inside, { ...s.tee, zM: 4.6 }).blocked).toBeNull();
   });
 });
