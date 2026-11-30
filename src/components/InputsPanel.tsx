@@ -23,8 +23,9 @@ export const listingLabel = (s: string) => s.replace(/ x /g, ' × ').replace(/'/
 
 const FAMILIES: EnclosureFamily[] = ['DIY', 'PRO', 'CURVED'];
 
-/** Catalog values exactly as published (inches) with the converted value. */
+/** Catalog values exactly as published (inches) with the converted value. Third-party products only (DL-58). */
 function EquipCard({ rows }: { rows: { k: string; v: ReactNode }[] }) {
+  const { t } = useT();
   return (
     <dl className="equip-card spec-list">
       {rows.map((r) => (
@@ -33,6 +34,7 @@ function EquipCard({ rows }: { rows: { k: string; v: ReactNode }[] }) {
           <dd><span className="tabular">{r.v}</span></dd>
         </div>
       ))}
+      <p className="equip-card__ref">{t('legal.thirdPartyShort')}</p>
     </dl>
   );
 }

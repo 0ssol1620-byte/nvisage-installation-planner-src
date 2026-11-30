@@ -72,6 +72,8 @@ export type SwingPose = {
   gripEnd: Vec3; clubHead: Vec3; shaftDir: Vec3; faceDir: Vec3;
   /** Shoulder turn (rad, + = toward target) — used to orient the chest. */
   shoulderTurn: number; hipTurn: number; spineAxis: Vec3;
+  /** Left-right line of the face: the address line (eyes on the ball) until after impact, then the shoulders. */
+  gazeLine: Vec3;
 };
 
 // timeline (normalised 0..1)
@@ -232,7 +234,9 @@ export function swingPose(heightM: number, clubId: ClubId, t: number): SwingPose
   const leadShoulder = add(C, rotate(shOff, axis, shoulderTurn));
   const trailShoulder = add(C, rotate(mul(shOff, -1), axis, shoulderTurn));
   const neck = add(C, mul(axis, B.neck * 0.6));
-  const lookUp = smooth(T_IMPACT + 0.02, T_FINISH, t);
+  // the head stays still with the eyes on the ball while the shoulders turn under it, and through impact
+  // (also on an upward blow); it only releases toward the target once the ball has gone (DL-58)
+  const lookUp = smooth(T_IMPACT + 0.05, T_FINISH, t);
   const headDir = norm(add(mul(axis, 1), mul([0.55 - 0.45 * lookUp, 0, -0.35 * lookUp], 1)));
   const head = add(neck, mul(headDir, B.neck * 0.4 + B.headR));
 
@@ -262,6 +266,8 @@ export function swingPose(heightM: number, clubId: ClubId, t: number): SwingPose
     gripEnd: club.gripEnd, clubHead: club.head, shaftDir: club.shaftDir,
     faceDir: norm(cross(club.shaftDir, s.e2)),
     shoulderTurn, hipTurn, spineAxis: axis,
+    // address shoulder line (lead − trail at zero turn) → actual shoulder line in the follow-through
+    gazeLine: norm(add(mul([0, 0, -1], 1 - lookUp), mul(norm(sub(leadShoulder, trailShoulder)), lookUp))),
   };
 }
 

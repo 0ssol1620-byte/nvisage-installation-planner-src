@@ -17,7 +17,7 @@ export function App() {
   const notice = usePlanner((s) => s.shareNotice);
   const [tab, setTab] = useState<MobileTab>('view');
   const [dismissed, setDismissed] = useState(false);
-  const { undo, redo } = usePlanner();
+  const { undo, redo, resetAll } = usePlanner();
   const canUndo = usePlanner((s) => s.past.length > 0);
   const canRedo = usePlanner((s) => s.future.length > 0);
   const [appFull, setAppFull] = useState(false);
@@ -62,6 +62,7 @@ export function App() {
             <button type="button" className="btn btn--ghost btn--sm" disabled={!canUndo} onClick={undo} title={`${t('app.undo')} (Ctrl+Z)`}>↶ {t('app.undo')}</button>
             <button type="button" className="btn btn--ghost btn--sm" disabled={!canRedo} onClick={redo} title={`${t('app.redo')} (Ctrl+Shift+Z)`}>↷ {t('app.redo')}</button>
           </div>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={resetAll} title={t('app.resetTitle')}>⟲ {t('app.reset')}</button>
           <button type="button" className="btn btn--ghost btn--sm topbar__full" aria-pressed={appFull} onClick={toggleAppFull}>
             {appFull ? '⤡' : '⤢'} {t(appFull ? 'app.exitFullscreen' : 'app.fullscreen')}
           </button>

@@ -401,4 +401,4 @@ button { cursor: pointer; }
 .share-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .share-actions .share { flex: 1 1 140px; flex-direction: column; align-items: stretch; gap: 4px; }
 .share-actions .btn { width: 100%; padding: 0 10px; }
-
+.equip-card__ref { margin: 0; padding: 6px 0 8px; border-top: 1px solid var(--line); font-size: 11px; color: var(--text-3); }

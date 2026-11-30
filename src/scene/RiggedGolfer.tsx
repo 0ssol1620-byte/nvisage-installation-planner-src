@@ -256,8 +256,10 @@ export function RiggedGolfer({ heightM, club, onReady }: { heightM: number; club
     aimBone('Spine1', sub(R('Spine2'), R('Spine1')), restShoulders, spineUp, blend(0.7));
     aimBone('Spine2', sub(R('Neck'), R('Spine2')), restShoulders, spineUp, blend(1));
     const headDir = sub(tv(p.head), tv(p.neck));
-    aimBone('Neck', sub(R('Head'), R('Neck')), restShoulders, headDir, shoulders);
-    aimBone('Head', V().set(0, 1, 0), restShoulders, headDir, shoulders);
+    // the face keeps to the gaze line (eyes on the ball until after impact); the neck takes half the twist
+    const gaze = tv(p.gazeLine);
+    aimBone('Neck', sub(R('Head'), R('Neck')), restShoulders, headDir, shoulders.clone().normalize().lerp(gaze, 0.5));
+    aimBone('Head', V().set(0, 1, 0), restShoulders, headDir, gaze);
 
     const shaft = tv(p.shaftDir).normalize();
     for (const [sd, j] of [['L', lead], ['R', trail]] as [Side, typeof lead][]) {

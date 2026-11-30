@@ -65,6 +65,7 @@ export function ResultsPanel({ checks, verdict }: { checks: DomainCheck[]; verdi
           <SummaryButton checks={checks} verdictKey={verdict.headlineKey} />
         </div>
         <p className="disclaimer">{t('verdict.disclaimer')}</p>
+        <p className="disclaimer">{t('legal.thirdParty')}</p>
         <p className="disclaimer">
           {t('legal.trademarks')}{' '}
           <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener noreferrer">{t('legal.licenses')}</a>
