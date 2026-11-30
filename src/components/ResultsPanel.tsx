@@ -70,6 +70,7 @@ export function ResultsPanel({ checks, verdict }: { checks: DomainCheck[]; verdi
           {t('legal.trademarks')}{' '}
           <a href="THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener noreferrer">{t('legal.licenses')}</a>
         </p>
+        <p className="disclaimer">{t('legal.copyright')}</p>
       </section>
     </div>
   );

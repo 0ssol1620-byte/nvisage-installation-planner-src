@@ -1,0 +1,26 @@
+NVISAGE Installation Planner
+Copyright (c) 2026 NVISAGE. All rights reserved.
+
+This software and everything in this repository and in the published site --
+including the source code, the user interface and visual design, the 3D scenes,
+the swing model, the layout and rule logic, the documentation and other
+materials (together, the "Software") -- is the proprietary work of NVISAGE and
+is protected by copyright law and international treaties.
+
+No licence or other right is granted to use, copy, modify, merge, publish,
+distribute, sublicense, sell, host or create derivative works of the Software,
+in whole or in part, without the prior written permission of NVISAGE. Being able
+to view this repository or the published site does not grant any such right.
+
+Third-party components included in or used by the Software -- open-source
+packages, fonts and the Microsoft Rocketbox avatar (MIT) among them -- remain
+the property of their respective owners and are licensed under their own terms;
+see THIRD_PARTY_NOTICES.txt in the published site and
+docs/ASSET_LICENSE_LEDGER.md. Third-party product names and trademarks belong
+to their owners.
+
+For permission requests, contact NVISAGE.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL NVISAGE BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.

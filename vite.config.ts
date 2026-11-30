@@ -103,6 +103,9 @@ function thirdPartyNotices(): Plugin {
       const rule = '='.repeat(78);
       const body = [
         'NVISAGE Installation Planner — third-party notices',
+        'Copyright (c) 2026 NVISAGE. All rights reserved. The planner itself is proprietary;',
+        'no right to copy, modify or redistribute it is granted without the written permission of NVISAGE.',
+        '',
         'This web app includes the open-source software, fonts and 3D assets listed below,',
         'each under its own licence. Their licence texts follow.',
         '',
@@ -123,6 +126,7 @@ export default defineConfig(({ command }) => ({
     __PRIVATE_PREVIEW__: JSON.stringify(command === 'serve'),
   },
   build: {
+    rolldownOptions: { output: { postBanner: '/*! NVISAGE Installation Planner — (c) 2026 NVISAGE. All rights reserved. Proprietary; no copying, modification or redistribution without written permission. */' } },
     sourcemap: false,
     chunkSizeWarningLimit: 1600,
   },

@@ -1,6 +1,7 @@
 {
   "name": "nvisage-3d-installation-planner",
   "private": true,
+  "license": "UNLICENSED",
   "version": "0.1.0-dev",
   "type": "module",
   "description": "NVISAGE 3D Installation Planner — plan a golf simulator room with NVISAGE launch monitors.",

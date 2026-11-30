@@ -1,8 +1,10 @@
 # NVISAGE 3D Installation Planner — technical slice
 
+**Copyright © 2026 NVISAGE. All rights reserved.** Proprietary software: no right to use, copy, modify or redistribute any part of it is granted without NVISAGE's prior written permission — see [`LICENSE`](LICENSE). Third-party components keep their own licences ([`docs/ASSET_LICENSE_LEDGER.md`](docs/ASSET_LICENSE_LEDGER.md); `THIRD_PARTY_NOTICES.txt` in the built site).
+
 Planner described in [`docs/MASTER_BLUEPRINT.md`](docs/MASTER_BLUEPRINT.md). Release status: [`docs/RELEASE_GATES.md`](docs/RELEASE_GATES.md).
 
-**Live preview:** GitHub Pages, served from the `gh-pages` branch of the public site repository `0ssol1620-byte/nvisage-installation-planner`, which holds only the built site. This source repository (`nvisage-installation-planner-src`) is private. Publish with `npm run deploy` (build + gates, then pushes `dist/` as one commit) — DL-31, DL-46. Not indexed by search engines until the official launch.
+**Live preview:** GitHub Pages, served from the `gh-pages` branch of the public site repository `0ssol1620-byte/nvisage-installation-planner`, which holds only the built site. This source repository (`nvisage-installation-planner-src`) is currently public by owner decision (DL-62); viewing it grants no rights (see `LICENSE`). Publish with `npm run deploy` (build + gates, then pushes `dist/` as one commit) — DL-31, DL-46. Not indexed by search engines until the official launch.
 
 ## Run
 ```bash

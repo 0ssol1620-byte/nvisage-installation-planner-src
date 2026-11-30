@@ -19,6 +19,8 @@ const dir = mkdtempSync(join(tmpdir(), 'nvisage-pages-'));
 try {
   cpSync(join(root, 'dist'), dir, { recursive: true });
   writeFileSync(join(dir, '.nojekyll'), '');
+  // the public site repository states the same terms as the source (all rights reserved)
+  cpSync(join(root, 'LICENSE'), join(dir, 'LICENSE'));
   run('git', ['init', '-q', '-b', 'gh-pages'], dir);
   run('git', ['add', '-A'], dir);
   run('git', ['-c', `user.name=${out('git', ['config', 'user.name'])}`, '-c', `user.email=${out('git', ['config', 'user.email'])}`, 'commit', '-q', '-m', `Deploy ${rev}`], dir);

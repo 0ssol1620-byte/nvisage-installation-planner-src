@@ -82,6 +82,7 @@ export const en: Messages = {
   'verdict.withinChecked': 'All checked requirements are met',
   'legal.trademarks': 'Third-party product names and trademarks (BenQ, LG ProBeam, HotShot and others) belong to their owners and are shown only to help plan the layout; they do not imply affiliation or endorsement.',
   'legal.licenses': 'Open-source licences',
+  'legal.copyright': '© 2026 NVISAGE. All rights reserved. Unauthorised copying, modification or redistribution of this planner is prohibited.',
   'legal.thirdParty': 'Projector, enclosure, screen and mat specifications are third-party data shown for reference only: they come from published listings, may change and are not verified by NVISAGE. Confirm them with the manufacturer or seller. NEO-E, N1 and N2 figures come from the NVISAGE manuals.',
   'legal.thirdPartyShort': 'Third-party specification · for reference only, not verified by NVISAGE',
   'verdict.disclaimer': 'Results help you plan your space; they are not an installation approval or a safety certification. Confirm measurements on site and follow the installation guide supplied with your product.',
