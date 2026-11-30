@@ -81,6 +81,8 @@ export const T_TAKEAWAY = 0.1;
 export const T_TOP = 0.52;
 export const T_IMPACT = 0.66;
 export const T_FINISH = 0.84;
+/** The club has fallen from its follow-through peak into the relaxed finish (DL-61). */
+export const T_REST = 0.97;
 
 // ---------------------------------------------------------------- tiny vector helpers
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -239,13 +241,29 @@ function turnsAt(s: Setup, t: number, alpha: number): { shoulderTurn: number; hi
   return { shoulderTurn, hipTurn, leadShoulder, trailShoulder };
 }
 
+/** Relaxed finish: hands behind the head over the lead shoulder, the club hanging behind the back. */
+function finishGrip(s: Setup): { hands: Vec3; shaftDir: Vec3 } {
+  const k = s.B.h / 1.75;
+  const { C, axis } = bodyAt(s, 1);
+  // golfer faces the target (−Z) at the finish: lead side −X, behind +Z, trail side +X
+  return { hands: add(C, add(mul(axis, 0.26 * k), [-0.14 * k, 0, 0.12 * k])), shaftDir: norm([0.55, -0.5, 0.67]) };
+}
+
 /** Club-only kinematics (cheap; used for the arc and clearance checks). */
 export function clubAt(heightM: number, clubId: ClubId, t: number): { hands: Vec3; head: Vec3; gripEnd: Vec3; shaftDir: Vec3 } {
   const s = setupOf(heightM, clubId);
   const { alpha, hinge } = phaseAngles(s, t);
-  const hands = inPlane(s, s.reach, alpha);
+  let hands = inPlane(s, s.reach, alpha);
   const psi = alpha + s.delta + hinge;
-  const shaftDir = norm(add(mul(s.e1, Math.cos(psi)), mul(s.e2, Math.sin(psi))));
+  let shaftDir = norm(add(mul(s.e1, Math.cos(psi)), mul(s.e2, Math.sin(psi))));
+  // after the follow-through peak the arms fold and the club falls behind the head: hands over the lead
+  // shoulder, shaft across the back of the shoulders toward the trail side (DL-61)
+  const wrap = smooth(T_FINISH, T_REST, t);
+  if (wrap > 0) {
+    const f = finishGrip(s);
+    hands = add(mul(hands, 1 - wrap), mul(f.hands, wrap));
+    shaftDir = norm(add(mul(shaftDir, 1 - wrap), mul(f.shaftDir, wrap)));
+  }
   return { hands, head: add(hands, mul(shaftDir, s.shaft)), gripEnd: sub(hands, mul(shaftDir, 0.1)), shaftDir };
 }
 
@@ -276,7 +294,9 @@ export function swingPose(heightM: number, clubId: ClubId, t: number): SwingPose
   const armL1 = B.upperArm;
   const armL2 = B.forearm + B.hand * 0.5;
   const poleLead: Vec3 = norm(add(mul(axis, -1), [0, 0, -0.3]));
-  const poleTrail: Vec3 = norm(add(mul(axis, -1), [-0.4, 0, 0.6]));
+  // trail elbow: down and back in the backswing, down and toward the target as the arms fold in the finish
+  const fold = smooth(T_IMPACT + 0.04, T_REST, t);
+  const poleTrail: Vec3 = norm(add(mul(axis, -1), add(mul([-0.4, 0, 0.6], 1 - fold), mul([0.2, 0, -0.9], fold))));
   const leadElbow = ik(leadShoulder, leadHand, armL1, armL2, poleLead);
   const trailElbow = ik(trailShoulder, trailHand, armL1, armL2, poleTrail);
 
@@ -349,8 +369,10 @@ export type SwingSample = { t: number; head: Vec3; hands: Vec3; gripEnd: Vec3; h
 export function swingSamples(heightM: number, clubId: ClubId, f: GolferFrame, n = 160): SwingSample[] {
   const out: SwingSample[] = [];
   const headR = Math.max(CLUBS[clubId].head.w, CLUBS[clubId].head.d) / 2;
-  for (let i = 0; i <= n; i++) {
-    const t = T_TAKEAWAY + ((T_FINISH - T_TAKEAWAY) * i) / n;
+  // takeaway → follow-through peak, then the fall into the relaxed finish (DL-61)
+  const ts = [...Array.from({ length: n + 1 }, (_, i) => T_TAKEAWAY + ((T_FINISH - T_TAKEAWAY) * i) / n),
+    ...Array.from({ length: 24 }, (_, i) => T_FINISH + ((T_REST - T_FINISH) * (i + 1)) / 24)];
+  for (const t of ts) {
     const c = clubAt(heightM, clubId, t);
     out.push({ t, head: toWorld(c.head, f), hands: toWorld(c.hands, f), gripEnd: toWorld(c.gripEnd, f), headR });
   }

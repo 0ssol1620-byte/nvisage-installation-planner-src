@@ -72,7 +72,7 @@ function useFigureMaterials() {
       m003_body: new THREE.MeshStandardMaterial({ map: bodyC, normalMap: bodyN, roughness: 0.82, metalness: 0 }),
       m003_head: new THREE.MeshStandardMaterial({ map: headC, normalMap: headN, roughness: 0.62, metalness: 0 }),
       // hair cards: a little self-light so back faces and shadowed strands stay blonde instead of going black (DL-59)
-      m003_opacity: new THREE.MeshStandardMaterial({ map: opacity, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.75, metalness: 0, color: new THREE.Color(0.8, 0.8, 0.8), emissive: new THREE.Color('#ffffff'), emissiveMap: opacity, emissiveIntensity: 0.5 }),
+      m003_opacity: new THREE.MeshStandardMaterial({ map: opacity, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.75, metalness: 0, color: new THREE.Color(0.25, 0.25, 0.25), emissive: new THREE.Color('#ffffff'), emissiveMap: opacity, emissiveIntensity: 1.0 }),
     } as Record<string, THREE.MeshStandardMaterial>;
   }, [bodyC, bodyN, headC, headN, opacity]);
 }
