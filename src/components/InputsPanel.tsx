@@ -16,6 +16,8 @@ import { usePlanner } from '../store/plannerStore';
 import { LengthField, NumberField, Segmented, SelectField, SliderRow, Toggle } from './fields';
 import { useState } from 'react';
 import { PROJECTOR_MOUNT_GAP_M } from '../domain/equipment';
+import { insideHang } from '../domain/drag';
+import { SCREEN_TEE_MIN_M } from '../domain/rules';
 import { SpecCard } from './SpecCard';
 
 /** Catalog listing names with typographic marks: "4' x 9'" → "4′ × 9′". */
@@ -107,7 +109,7 @@ export function InputsPanel() {
 
       <section className="panel-section" aria-labelledby="sec-setup">
         <h2 id="sec-setup" className="eyebrow">{t('panel.setup')}</h2>
-        <LengthField label={t('field.teeZ')} valueM={s.tee.zM} rangeM={[0.1, s.room.depthM - 0.1]} units={u} onChange={(zM) => a.setTee({ zM })} />
+        <TeeDistanceField />
         <LengthField label={t('field.teeX')} valueM={s.tee.xM} rangeM={[-s.room.widthM / 2 + 0.1, s.room.widthM / 2 - 0.1]} units={u} onChange={(xM) => a.setTee({ xM })} />
         <Toggle label={t('field.mat')} checked={s.mat.enabled} onChange={(enabled) => a.setMat({ enabled })} />
         {s.mat.enabled && (
@@ -256,23 +258,36 @@ export function InputsPanel() {
   );
 }
 
+/** Tee distance from the front wall; the tee may not come closer to the screen than the safe minimum (DL-63). */
+function TeeDistanceField() {
+  const { t, fmt } = useT();
+  const s = usePlanner((st) => st.state);
+  const setTee = usePlanner((st) => st.setTee);
+  const L = computeLayout(s, PRODUCTS[s.product]);
+  const minZ = L.screen ? Math.ceil((L.screen.planeZ + SCREEN_TEE_MIN_M) * 1000) / 1000 : 0.1;
+  const maxZ = Math.max(minZ, s.room.depthM - 0.1);
+  return (
+    <>
+      <LengthField label={t('field.teeZ')} valueM={s.tee.zM} rangeM={[minZ, maxZ]} units={s.displayUnits} onChange={(zM) => setTee({ zM: Math.max(minZ, zM) })} />
+      {L.screen && <p className="note note--muted">{t('field.teeMinNote', { min: fmt.len(SCREEN_TEE_MIN_M) })}</p>}
+    </>
+  );
+}
+
 /** Overhead sensor: ceiling mount, or lower on a drop rod / inside the enclosure (DL-62). */
 function SensorMount() {
   const { t } = useT();
   const s = usePlanner((st) => st.state);
   const setSensor = usePlanner((st) => st.setSensor);
-  const L = computeLayout(s, PRODUCTS[s.product]);
-  const enc = L.enclosure;
-  const r2 = (v: number) => Math.round(v * 100) / 100;
-  // just under the enclosure top frame bars, 1 cm clear
-  const inside = enc ? r2(s.room.heightM - (enc.topY - enc.pipeOdM) + 0.01) : null;
+  const hang = insideHang(s);
   const max = LIMITS.mountDropM[1];
   return (
     <div className="sensor-mount">
       <LengthField label={t('field.sensorDrop')} valueM={s.sensor.mountDropM} rangeM={[0, max]} units={s.displayUnits} stepM={0.01} onChange={(mountDropM) => setSensor({ mountDropM })} />
-      {inside !== null && inside > 0.005 && inside <= max && Math.abs(inside - s.sensor.mountDropM) > 0.004 && (
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSensor({ mountDropM: inside })}>{t('field.sensorInside')}</button>
+      {hang && hang.fits && hang.dropM > 0.005 && hang.dropM <= max && Math.abs(hang.dropM - s.sensor.mountDropM) > 0.004 && (
+        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSensor({ mountDropM: hang.dropM })}>{t('field.sensorInside')}</button>
       )}
+      {hang && !hang.fits && <p className="note">{t('field.sensorInsideLow')}</p>}
       <p className="note note--muted">{t('field.sensorDropNote')}</p>
     </div>
   );

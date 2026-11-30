@@ -24,6 +24,9 @@ import type { Rect2 } from './zone-geometry';
 import { BUFFER_MIN_IN, REAR_RECOMMENDED_IN } from '../data/carls';
 import { PROJECTOR_MOUNT_GAP_M } from './equipment';
 
+/** Screen → tee minimum: safety recommendation against balls rebounding off the screen (owner decision DL-63). */
+export const SCREEN_TEE_MIN_M = 3.0;
+
 /** Carl's Place citations (quotes are verified against the archived spec sheets by verify_spec_sources.py). */
 export const CARLS_CITES = {
   diyRear: { doc: 'C01', page: 1, quote: 'Footprint Depth includes the backset rear fitting, adding 8.25”.' },
@@ -151,11 +154,13 @@ function commonChecks(state: PlannerStateV1, layout: Layout): DomainCheck[] {
     out.push({ id: 'screen-off', category: 'screen', status: 'NOT_EVALUATED', messageKey: 'check.screen.off', confidence: 'unknown' });
     return out;
   }
-  const teeAhead = state.tee.zM > sc.planeZ;
+  const teeDist = state.tee.zM - sc.planeZ;
+  const teeKey = teeDist <= 0 ? 'fail' : teeDist < SCREEN_TEE_MIN_M - GEOMETRY_EPSILON_M ? 'failClose' : 'pass';
   out.push({
-    id: 'tee-vs-screen', category: 'screen', status: teeAhead ? 'PASS' : 'FAIL',
-    messageKey: teeAhead ? 'check.teeVsScreen.pass' : 'check.teeVsScreen.fail',
-    params: { dist: state.tee.zM - sc.planeZ }, value: state.tee.zM - sc.planeZ, confidence: 'geometric', at: layout.ball,
+    id: 'tee-vs-screen', category: 'screen', status: teeKey === 'pass' ? 'PASS' : 'FAIL',
+    messageKey: `check.teeVsScreen.${teeKey}`,
+    params: { dist: teeDist, min: SCREEN_TEE_MIN_M, by: SCREEN_TEE_MIN_M - teeDist }, value: teeDist,
+    confidence: 'geometric', at: layout.ball,
   });
   const enc = layout.enclosure;
   if (!enc) {

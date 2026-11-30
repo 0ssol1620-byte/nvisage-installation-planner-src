@@ -10,7 +10,7 @@ import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { create } from 'zustand';
 import type { Layout } from '../domain/layout';
-import { failingIds as failing, newFailure } from '../domain/drag';
+import { failingIds as failing, moveTee } from '../domain/drag';
 import type { PlannerStateV1 } from '../domain/schema';
 import { usePlanner } from '../store/plannerStore';
 
@@ -21,6 +21,7 @@ const SNAP = 0.01;
 
 export function useTeeDrag(layout: Layout) {
   const setTee = usePlanner((s) => s.setTee);
+  const setSensor = usePlanner((s) => s.setSensor);
   const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null;
   const gl = useThree((s) => s.gl);
   const drag = useRef<{ dx: number; dz: number; fails: Set<string> } | null>(null);
@@ -50,13 +51,19 @@ export function useTeeDrag(layout: Layout) {
     const zM = Math.round(Math.min(b.maxZ - 0.1, Math.max(b.minZ + 0.1, snap(hit.z + d.dz))) * 1000) / 1000;
     const cur = usePlanner.getState().state;
     if (xM === cur.tee.xM && zM === cur.tee.zM) return;
-    const at = (x: number, z: number): PlannerStateV1 => ({ ...cur, tee: { xM: x, zM: z } });
-    const blocked = newFailure(cur, at(xM, zM), d.fails);
-    if (!blocked) {
-      setTee({ xM, zM });
+    // the sensor follows the tee into / out of an enclosure (hung inside when the enclosure is tall enough)
+    const at = (x: number, z: number) => moveTee(cur, { xM: x, zM: z }, d.fails);
+    const apply = (st: PlannerStateV1) => {
+      setTee(st.tee);
+      if (st.sensor.mountDropM !== cur.sensor.mountDropM) setSensor({ mountDropM: st.sensor.mountDropM });
+    };
+    const full = at(xM, zM);
+    if (full.state) {
+      apply(full.state);
       useDragFeedback.setState({ blockedId: null });
       return;
     }
+    const blocked = full.blocked;
     // go as far as the requirements allow along the move (bisection, ~1 cm), and name what fails just beyond
     let lo = 0;
     let hi = 1;
@@ -66,19 +73,20 @@ export function useTeeDrag(layout: Layout) {
     ];
     for (let i = 0; i < 9; i++) {
       const m = (lo + hi) / 2;
-      if (newFailure(cur, at(...lerp(m)), d.fails)) hi = m;
+      if (at(...lerp(m)).blocked) hi = m;
       else lo = m;
     }
-    const reason = newFailure(cur, at(...lerp(hi)), d.fails) ?? blocked;
-    if (lo > 0) {
-      const [x, z] = lerp(lo);
-      setTee({ xM: x, zM: z });
+    const reason = at(...lerp(hi)).blocked ?? blocked;
+    const part = lo > 0 ? at(...lerp(lo)).state : null;
+    if (part) {
+      apply(part);
     } else {
       // already at the limit: slide along it
       for (const [x, z] of [[xM, cur.tee.zM], [cur.tee.xM, zM]] as const) {
         if (x === cur.tee.xM && z === cur.tee.zM) continue;
-        if (!newFailure(cur, at(x, z), d.fails)) {
-          setTee({ xM: x, zM: z });
+        const st = at(x, z).state;
+        if (st) {
+          apply(st);
           break;
         }
       }
