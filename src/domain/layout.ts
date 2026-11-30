@@ -251,8 +251,9 @@ function swingReachDims(g: LayoutBase['golfer'], base: LayoutBase, side: 1 | -1)
 
 function overheadLayout(state: PlannerStateV1, spec: OverheadSpec, base: LayoutBase): OverheadLayout {
   const H = state.room.heightM;
-  // N1/N2 brackets are screwed directly to the ceiling (D10 p.9–10, D03 p.8–9): the top of the sensor is the ceiling
-  const top = H;
+  // N1/N2 brackets are screwed directly to the ceiling (D10 p.9–10, D03 p.8–9): the top of the sensor is the ceiling,
+  // unless it hangs lower on a drop rod / a mount inside the enclosure (Advanced → Sensor drop below ceiling, DL-62)
+  const top = H - Math.max(0, state.sensor.mountDropM);
   const offset = inToM(spec.lensToTeeIn.value);
   // Sensor sits on the screen side of the tee (D01 p.4, D03 p.9, D10 p.10 drawings).
   const lensX = state.tee.xM;

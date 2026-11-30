@@ -35,6 +35,9 @@ export const en: Messages = {
   'field.screenH': 'Screen height',
   'field.screenBottom': 'Screen bottom edge height',
   'field.zones': 'Ready Zone designer',
+  'field.sensorDrop': 'Sensor drop below ceiling',
+  'field.sensorInside': 'Hang inside the enclosure',
+  'field.sensorDropNote': 'Distance from the ceiling down to the top of the sensor, for a drop rod or a mount on the enclosure frame. Inside an enclosure the sensor must stay clear of the frame bars; the installation height is still measured from the hitting surface to the top of the sensor.',
   'field.invalid_number': 'Enter a number.',
   'field.out_of_range': (p, f) => `Enter a value between ${f.len(n(p.min))} and ${f.len(n(p.max))}.`,
 
@@ -60,7 +63,7 @@ export const en: Messages = {
   'dim.roomWidth': 'Room width',
   'dim.roomDepth': 'Room depth',
   'dim.roomHeight': 'Ceiling height',
-  'dim.mountHeight': 'Surface → ceiling',
+  'dim.mountHeight': 'Surface → sensor top',
   'dim.lensToTee': 'Sensor centre → tee',
   'dim.screenToTee': 'Screen → tee',
   'dim.footprintDepth': 'Installation space',
@@ -114,11 +117,17 @@ export const en: Messages = {
   'check.encDepth.pass': (p, f) => `Enclosure depth ${f.len(n(p.depth))} fits the room (front edge ${f.len(n(p.total))} from the front wall).`,
   'check.encDepth.fail': (p, f) => `Enclosure front edge is ${f.len(n(p.by))} beyond the back wall. Choose a shorter depth.`,
 
-  'check.mountHeight.pass': (p, f) => `The hitting surface is ${surfaceEn(p, f)} below the ceiling, within the sensor mount height range.`,
+  'check.mountHeight.pass': (p, f) => n(p.drop) > 0.005
+    ? `The hitting surface is ${surfaceEn(p, f)} below the top of the sensor (hung ${f.len(n(p.drop))} below the ceiling), within the sensor mount height range.`
+    : `The hitting surface is ${surfaceEn(p, f)} below the ceiling, within the sensor mount height range.`,
   'check.mountHeight.fail': (p, f) =>
-    n(p.below) > 0
-      ? `The hitting surface is ${surfaceEn(p, f)} below the ceiling, ${f.len(n(p.below))} under the minimum mount height. The sensor mounts directly to the ceiling, so the ceiling must be at least ${f.len(n(p.minCeiling))}. For lower ceilings we recommend NEO-E.`
-      : `The hitting surface is ${surfaceEn(p, f)} below the ceiling, ${f.len(n(p.above))} over the maximum mount height. The sensor mounts directly to the ceiling, so the ceiling must be at most ${f.len(n(p.maxCeiling))}. NEO-E installs at any ceiling height.`,
+    n(p.drop) > 0.005
+      ? n(p.below) > 0
+        ? `The hitting surface is ${surfaceEn(p, f)} below the top of the sensor, ${f.len(n(p.below))} under the minimum mount height. Hang the sensor higher (Advanced → Sensor drop below ceiling); inside an enclosure that needs a taller enclosure.`
+        : `The hitting surface is ${surfaceEn(p, f)} below the top of the sensor, ${f.len(n(p.above))} over the maximum mount height. Hang the sensor lower (Advanced → Sensor drop below ceiling).`
+    : n(p.below) > 0
+      ? `The hitting surface is ${surfaceEn(p, f)} below the ceiling, ${f.len(n(p.below))} under the minimum mount height. With the sensor on the ceiling, the ceiling must be at least ${f.len(n(p.minCeiling))}. For lower ceilings we recommend NEO-E.`
+      : `The hitting surface is ${surfaceEn(p, f)} below the ceiling, ${f.len(n(p.above))} over the maximum mount height. With the sensor on the ceiling, the ceiling must be at most ${f.len(n(p.maxCeiling))}; for a higher ceiling, hang it lower (Advanced → Sensor drop below ceiling). NEO-E installs at any ceiling height.`,
   'check.sensorInRoom.pass': (p, f) => `Sensor fits inside the room at the ${f.len(n(p.offset))} sensor-centre-to-tee distance.`,
   'check.sensorInRoom.failFront': (p, f) => `Sensor would sit ${f.len(n(p.by))} beyond the front wall. Move the tee further back.`,
   'check.sensorInRoom.failSide': (p, f) => `Sensor body extends ${f.len(n(p.by))} beyond a side wall.`,

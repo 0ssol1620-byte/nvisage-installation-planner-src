@@ -65,7 +65,7 @@ export const LIMITS = {
   matSideM: [0.3, 6],
   // up to raised hitting platforms: 2D swing plates are 150 mm, 3D plates and built-up stages are taller
   matHeightM: [0, 0.4],
-  mountDropM: [0, 1],
+  mountDropM: [0, 1.5],
   screenSetbackM: [0, 2],
   screenWidthM: [0.5, 10],
   screenHeightM: [0.5, 5],
@@ -84,7 +84,7 @@ export function defaultState(product: ProductId = 'N1'): PlannerStateV1 {
   return {
     schemaVersion: 1,
     locale: 'en',
-    displayUnits: 'metric',
+    displayUnits: 'imperial', // US-first audience: ft/in by default (DL-62)
     room: { widthM: 4.5, depthM: 6.0, heightM: 2.95 },
     product,
     handedness: 'right',

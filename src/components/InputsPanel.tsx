@@ -247,10 +247,33 @@ export function InputsPanel() {
           }}
         >
           <summary className="eyebrow">{t('panel.advanced')}</summary>
+          <SensorMount />
           <Toggle label={t('field.zones')} checked={s.view.layers.configZones} onChange={() => a.toggleLayer('configZones')} />
           {s.view.layers.configZones && <ZoneDesigner />}
         </details>
       )}
+    </div>
+  );
+}
+
+/** Overhead sensor: ceiling mount, or lower on a drop rod / inside the enclosure (DL-62). */
+function SensorMount() {
+  const { t } = useT();
+  const s = usePlanner((st) => st.state);
+  const setSensor = usePlanner((st) => st.setSensor);
+  const L = computeLayout(s, PRODUCTS[s.product]);
+  const enc = L.enclosure;
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  // just under the enclosure top frame bars, 1 cm clear
+  const inside = enc ? r2(s.room.heightM - (enc.topY - enc.pipeOdM) + 0.01) : null;
+  const max = LIMITS.mountDropM[1];
+  return (
+    <div className="sensor-mount">
+      <LengthField label={t('field.sensorDrop')} valueM={s.sensor.mountDropM} rangeM={[0, max]} units={s.displayUnits} stepM={0.01} onChange={(mountDropM) => setSensor({ mountDropM })} />
+      {inside !== null && inside > 0.005 && inside <= max && Math.abs(inside - s.sensor.mountDropM) > 0.004 && (
+        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSensor({ mountDropM: inside })}>{t('field.sensorInside')}</button>
+      )}
+      <p className="note note--muted">{t('field.sensorDropNote')}</p>
     </div>
   );
 }

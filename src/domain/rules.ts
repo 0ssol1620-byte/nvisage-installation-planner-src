@@ -235,6 +235,7 @@ function overheadChecks(state: PlannerStateV1, spec: OverheadSpec, L: OverheadLa
       below: Math.max(0, range[0] - h),
       above: Math.max(0, h - range[1]),
       surface: h,
+      drop: Math.max(0, state.sensor.mountDropM),
       ...(L.plateTop ? { atBall: L.mountHeightAtBallM } : {}),
       // ceiling heights (from the floor) that put hitting surface → ceiling inside the range
       // whole millimetres inward, so the stated limit itself passes (2.9501 m must not read "2.950 m")

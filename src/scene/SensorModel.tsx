@@ -19,8 +19,16 @@ export function SensorModel({ layout, product, onModelKind }: { layout: Layout; 
   const size = isOverhead ? layout.sensorBody.size : ([layout.deviceBody.size[2], layout.deviceBody.size[1], layout.deviceBody.size[0]] as const);
   const envelope = <ProductModel product={product} size={[size[0], size[1], size[2]]} onShow={() => onModelKind?.('envelope')} />;
 
+  // hung below the ceiling: a drop rod from the ceiling to the sensor (DL-62)
+  const drop = isOverhead ? layout.room.heightM - layout.sensorAnchor[1] : 0;
   return (
     <group position={position} rotation-y={rotationY}>
+      {drop > 0.005 && (
+        <mesh position={[0, drop / 2, 0]}>
+          <cylinderGeometry args={[0.006, 0.006, drop, 12]} />
+          <meshStandardMaterial color="#9aa0a6" metalness={0.7} roughness={0.35} />
+        </mesh>
+      )}
       {url ? (
         <ModelBoundary key={url} fallback={envelope}>
           <Suspense fallback={envelope}>

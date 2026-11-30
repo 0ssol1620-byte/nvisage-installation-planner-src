@@ -20,6 +20,7 @@ type Actions = {
   setScreen: (patch: Partial<PlannerStateV1['screen']>) => void;
   setGolfer: (patch: Partial<PlannerStateV1['golfer']>) => void;
   setProjector: (patch: Partial<PlannerStateV1['projector']>) => void;
+  setSensor: (patch: Partial<PlannerStateV1['sensor']>) => void;
   setEnclosure: (patch: Partial<PlannerStateV1['enclosure']>) => void;
   selectEnclosure: (id: string) => void;
   selectProjector: (id: string) => void;
@@ -123,6 +124,7 @@ export const usePlanner = create<Store>((set) => {
     setScreen: (patch) => update((s) => ({ ...s, screen: { ...s.screen, ...patch } })),
     setGolfer: (patch) => update((s) => ({ ...s, golfer: { ...s.golfer, ...patch } })),
     setProjector: (patch) => update((s) => ({ ...s, projector: { ...s.projector, ...patch } })),
+    setSensor: (patch) => update((s) => ({ ...s, sensor: { ...s.sensor, ...patch } })),
     setEnclosure: (patch) => update((s) => ({ ...s, enclosure: { ...s.enclosure, ...patch } })),
     selectEnclosure: (id) => update((s) => selectEnclosure(s, id)),
     selectProjector: (id) => update((s) => selectProjector(s, id)),

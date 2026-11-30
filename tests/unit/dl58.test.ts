@@ -7,13 +7,13 @@ describe('DL-58', () => {
   it('Reset puts every input back to the defaults in one undo step, keeping product and units', () => {
     const st = usePlanner.getState();
     st.setProduct('N2');
-    st.setUnits('imperial');
+    st.setUnits('metric');
     st.setRoom({ widthM: 5.2, heightM: 3.1 });
     usePlanner.getState().resetAll();
     const s = usePlanner.getState().state;
     const d = defaultState('N2');
     expect(s.product).toBe('N2');
-    expect(s.displayUnits).toBe('imperial');
+    expect(s.displayUnits).toBe('metric');
     expect(s.room).toEqual(d.room);
     expect(s.tee).toEqual(d.tee);
     usePlanner.getState().undo();
