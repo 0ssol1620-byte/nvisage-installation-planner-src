@@ -245,7 +245,7 @@ export const en: Messages = {
   'club.iron7': '7-iron',
   'club.wedge': 'Wedge',
   'field.encFamily': 'Enclosure',
-  'field.encSize': 'Size',
+  'field.encSize': 'DIY enclosure size',
   'field.encDepth': 'Depth',
   'field.encNone': 'None',
   'field.material': 'Impact screen',
@@ -361,7 +361,7 @@ export const en: Messages = {
   'field.projX': 'Left / right of screen centre',
   'field.projLensY': 'Lens height above the floor',
   'proj.image': 'Projected image',
-  'proj.manualNote': 'The game fills the projector\'s whole 16:9 picture. Closer makes it smaller; farther makes it larger, and what falls outside the screen is cut off. Moving left / right or up / down moves the picture. Check it with the golfer\'s shadow in the 3D view.',
+  'proj.manualNote': 'The game is sent at the screen\'s ratio inside the projector\'s 16:9 picture (a 4:3 screen leaves black bars at the sides). Closer makes it smaller; farther makes it larger, and what falls outside the screen is cut off. Moving left / right or up / down moves the picture. Check it with the golfer\'s shadow in the 3D view.',
   // swing plate tilt
   'field.plateTilt': '3D swing plate (tilt)',
   'field.pitch': 'Front / back slope',

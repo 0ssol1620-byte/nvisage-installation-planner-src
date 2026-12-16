@@ -53,10 +53,13 @@ export const PROJECTOR_IDS = PROJECTORS.map((p) => p.id);
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
-/** A plan whose enclosure family is no longer offered (e.g. a PRO / Curved share link) gets the DIY size that fits (DL-70). */
+/**
+ * A plan whose enclosure is not offered — a PRO / Curved size (DL-70) or no enclosure (DL-71), e.g. from an older
+ * share link — gets the DIY size that fits the room.
+ */
 export function keepOffered(s: PlannerStateV1): PlannerStateV1 {
   const cur = enclosureById(s.enclosure.model);
-  if (!cur || OFFERED_FAMILIES.includes(cur.family)) return s;
+  if (cur && OFFERED_FAMILIES.includes(cur.family)) return s;
   return selectEnclosure(s, enclosureForFamily(s, OFFERED_FAMILIES[0]!));
 }
 

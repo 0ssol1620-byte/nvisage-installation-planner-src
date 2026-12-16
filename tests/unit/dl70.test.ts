@@ -15,10 +15,10 @@ describe('DL-70: DIY enclosures only', () => {
       expect(e.depthsIn).toContain(s.enclosure.depthIn);
     }
   });
-  it('leaves DIY and no-enclosure plans untouched', () => {
+  it('leaves DIY plans untouched; a plan without an enclosure gets a DIY size (DL-71)', () => {
     const s = defaultState('N1');
     expect(keepOffered(s)).toBe(s);
-    const none = selectEnclosure(s, 'none');
-    expect(keepOffered(none)).toBe(none);
+    const none = keepOffered(selectEnclosure(s, 'none'));
+    expect(enclosureById(none.enclosure.model)!.family).toBe('DIY');
   });
 });

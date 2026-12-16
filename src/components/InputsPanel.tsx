@@ -145,12 +145,15 @@ export function InputsPanel() {
 
       <section className="panel-section" aria-labelledby="sec-screen">
         <h2 id="sec-screen" className="eyebrow">{t('panel.screen')}</h2>
-        <Segmented
-          label={t('field.encFamily')}
-          value={enc ? enc.family : 'none'}
-          onChange={(f) => a.selectEnclosure(enclosureForFamily(s, f))}
-          options={[...FAMILIES.map((f) => ({ value: f as string, label: t(`enc.${f}`) })), { value: 'none', label: t('field.encNone') }]}
-        />
+        {/* one family and no "None" (DL-70, DL-71): the family switch only appears if more are offered again */}
+        {FAMILIES.length > 1 && (
+          <Segmented
+            label={t('field.encFamily')}
+            value={enc ? enc.family : FAMILIES[0]!}
+            onChange={(f) => a.selectEnclosure(enclosureForFamily(s, f))}
+            options={FAMILIES.map((f) => ({ value: f as string, label: t(`enc.${f}`) }))}
+          />
+        )}
         {enc ? (
           <>
             <div className="grid-size">

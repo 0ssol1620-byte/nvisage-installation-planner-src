@@ -149,12 +149,13 @@ void main() {
 function useProjectionMaterial(layout: Layout, material: ScreenMaterialId, side: THREE.Side, gain = 1) {
   const P = layout.projector;
   // auto: the software sizes the game to the screen and masks the rest of the 16:9 frame black (DL-49);
-  // manual: the game fills the whole projected frame and the screen shows whatever part lands on it (DL-42)
-  const masked = P?.placement === 'auto' && P.lit ? P.lit : null;
+  // manual: the game is the screen-ratio picture centred in the projected frame, black around it, and the screen
+  // shows whatever part lands on it (DL-42, DL-71)
+  const masked = P ? (P.placement === 'auto' ? P.lit : P.game) : null;
   // A curved screen in auto placement is set up with warping (geometry correction): the whole output frame is laid
   // onto the curved surface edge to edge (≈10 % wider than 16:9 across the arc) and nothing outside it is lit (DL-55).
   const curve = layout.screen?.curve;
-  const warp = !!(masked && curve);
+  const warp = !!(P?.placement === 'auto' && masked && curve);
   const rect = masked ?? P?.image;
   const rectAspect = warp ? curve!.arcM / Math.max(layout.screen!.heightM, 1e-3)
     : rect ? (rect.maxX - rect.minX) / Math.max(rect.maxY - rect.minY, 1e-3) : 16 / 9;

@@ -592,7 +592,7 @@ function projectorChecks(state: PlannerStateV1, L: Layout): DomainCheck[] {
 
   // projected image vs. the screen: how much of the screen is lit and how much light misses it
   const sc = L.screen!;
-  const im = P.image;
+  const im = P.game; // the game picture; black bars beside it are not light that misses the screen (DL-71)
   const imageArea = (im.maxX - im.minX) * (im.maxY - im.minY);
   const screenArea = sc.widthM * sc.heightM;
   const lit = P.lit;

@@ -57,7 +57,13 @@ type LayoutBase = {
   projector: (ResolvedProjector & {
     /** Projected 16:9 image corners on the projection plane: bottom-left, bottom-right, top-right, top-left. */
     corners: [Vec3, Vec3, Vec3, Vec3];
-    /** lit part of the screen (image ∩ screen) on the projection plane; null when the image misses the screen */
+    /**
+     * Where the game is drawn inside the projected frame (DL-71). Auto: the screen (the software masks the rest).
+     * Manual: the software outputs at the screen's ratio, so the game is the screen-ratio rectangle centred in the
+     * 16:9 frame (a 4:3 screen leaves black bars at the sides) and moves / scales with the projector.
+     */
+    game: { minX: number; maxX: number; minY: number; maxY: number };
+    /** part of the screen the game lands on (game ∩ screen) on the projection plane; null when it misses the screen */
     lit: { minX: number; maxX: number; minY: number; maxY: number } | null;
     throwDistanceM: number;
   }) | null;
@@ -134,17 +140,27 @@ export function computeLayout(state: PlannerStateV1, spec: ProductSpec): Layout 
   if (pj && sc) {
     const z = sc.projectionZ + 0.004;
     const im = pj.image;
-    // Manual placement: the game fills the projector's whole 16:9 picture, so what lands outside the screen is
-    // cut off (and lights the wall / enclosure) and an image smaller than the screen leaves the rest dark.
     // Auto placement: the picture covers the screen and the software fits the game to it, masking the rest.
+    // Manual placement (DL-71): the software still outputs at the screen's ratio, so the game is that ratio centred
+    // in the 16:9 frame (black bars beside / above it); what of it lands outside the screen is cut off and lights
+    // the wall / enclosure, and a game smaller than the screen leaves the rest dark.
+    const fw = im.maxX - im.minX, fh = im.maxY - im.minY;
+    const sa = sc.widthM / Math.max(sc.heightM, 1e-6);
+    const gw = Math.min(fw, fh * sa), gh = Math.min(fh, fw / sa);
+    const cx = (im.minX + im.maxX) / 2, cy = (im.minY + im.maxY) / 2;
+    const scr = { minX: -sc.widthM / 2, maxX: sc.widthM / 2, minY: sc.bottomM, maxY: sc.bottomM + sc.heightM };
+    const src = pj.placement === 'manual' ? { minX: cx - gw / 2, maxX: cx + gw / 2, minY: cy - gh / 2, maxY: cy + gh / 2 } : im;
     const lit = {
-      minX: Math.max(im.minX, -sc.widthM / 2), maxX: Math.min(im.maxX, sc.widthM / 2),
-      minY: Math.max(im.minY, sc.bottomM), maxY: Math.min(im.maxY, sc.bottomM + sc.heightM),
+      minX: Math.max(src.minX, scr.minX), maxX: Math.min(src.maxX, scr.maxX),
+      minY: Math.max(src.minY, scr.minY), maxY: Math.min(src.maxY, scr.maxY),
     };
+    const hasLit = lit.maxX - lit.minX > 0.01 && lit.maxY - lit.minY > 0.01;
+    const game = pj.placement === 'manual' ? src : hasLit ? lit : im;
     projector = {
       ...pj,
       corners: [[im.minX, im.minY, z], [im.maxX, im.minY, z], [im.maxX, im.maxY, z], [im.minX, im.maxY, z]],
-      lit: lit.maxX - lit.minX > 0.01 && lit.maxY - lit.minY > 0.01 ? lit : null,
+      game,
+      lit: hasLit ? lit : null,
       throwDistanceM: pj.distanceM,
     };
   }
