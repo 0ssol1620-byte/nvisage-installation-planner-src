@@ -84,7 +84,8 @@ const SITE_ITEMS: Record<string, string[]> = {
   N1: ['mirror', 'ir', 'sun', 'view', 'surface'],
   N2: ['mirror', 'ir', 'sun', 'view', 'surface'],
 };
-const CEILING_ITEMS = ['structure', 'fasteners', 'people', 'bracket', 'modify'];
+// every point of N1/N2 Installation Guide 2.1.1 (identical in both), in the guide's order
+const CEILING_ITEMS = ['structure', 'fasteners', 'people', 'impact', 'bracket', 'modify', 'space'];
 
 /** Site checklist, ceiling-mount safety and the projector note (DL-68). The ticks are not saved. */
 function BeforeInstall() {

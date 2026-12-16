@@ -143,6 +143,8 @@ export type ProjectorModel = {
   source: CarlsSourceId;
 };
 
+// Throw ratios cross-checked 2026-12-16 against the manufacturers' spec pages: BenQ AK700ST / AH700ST 0.69–0.83
+// (offset 102.5 %, no lens shift), LG BU53RG 0.94–1.14 (lens shift V ±50 %, H ±20 %) — same as Carl's listings.
 export const PROJECTORS: ProjectorModel[] = [
   { id: 'benq-ak700st', name: 'BenQ AK700ST', resolution: '3840 × 2160', lumens: 4000, throwMin: 0.69, throwMax: 0.83, lensShiftV: 0, offsetPct: 102.5, sizeIn: { w: 11.9, d: 9.2, h: 4.4 }, weightLb: 7.5, source: 'BENQ_AK' },
   { id: 'benq-ah700st', name: 'BenQ AH700ST', resolution: '1920 × 1080', lumens: 4000, throwMin: 0.69, throwMax: 0.83, lensShiftV: 0, offsetPct: 102.5, sizeIn: { w: 11.9, d: 9.2, h: 4.4 }, weightLb: 7.3, source: 'BENQ_AH' },
