@@ -96,6 +96,12 @@ export const ENCLOSURES: EnclosureModel[] = [
 
 export const enclosureById = (id: string) => ENCLOSURES.find((e) => e.id === id) ?? null;
 
+/**
+ * Families the planner offers (DL-70: DIY only, per the group lead). PRO / CURVED stay in the catalog so the
+ * layout engine and its tests keep covering them, but they are not selectable and older links fall back to DIY.
+ */
+export const OFFERED_FAMILIES: EnclosureFamily[] = ['DIY'];
+
 /** DIY product page: "A minimum of 8.25″ is required to fit the rear fittings" / "12″ at the rear is recommended". */
 export const REAR_RECOMMENDED_IN = 12;
 /** NEO-E bundle page: "add a 2″-3″ buffer space on each side of and above the enclosure". */

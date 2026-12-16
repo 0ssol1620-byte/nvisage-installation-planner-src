@@ -2,7 +2,7 @@
  * Equipment selection helpers (pure). Selecting a catalog item keeps the rest of the state consistent:
  * enclosure depth stays one of the model's published depths and the projector zoom stays in its throw range.
  */
-import { BUFFER_MIN_IN, ENCLOSURES, PROJECTORS, enclosureById, matById, projectorById } from '../data/carls';
+import { BUFFER_MIN_IN, ENCLOSURES, OFFERED_FAMILIES, PROJECTORS, enclosureById, matById, projectorById } from '../data/carls';
 import type { PlannerStateV1 } from './schema';
 import { inToM } from './units';
 
@@ -52,6 +52,13 @@ export function selectMat(s: PlannerStateV1, id: string): PlannerStateV1 {
 export const PROJECTOR_IDS = PROJECTORS.map((p) => p.id);
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
+
+/** A plan whose enclosure family is no longer offered (e.g. a PRO / Curved share link) gets the DIY size that fits (DL-70). */
+export function keepOffered(s: PlannerStateV1): PlannerStateV1 {
+  const cur = enclosureById(s.enclosure.model);
+  if (!cur || OFFERED_FAMILIES.includes(cur.family)) return s;
+  return selectEnclosure(s, enclosureForFamily(s, OFFERED_FAMILIES[0]!));
+}
 
 /** After the room changes, an enclosure that no longer fits is swapped for a size of the same family that does. */
 export function fitToRoom(s: PlannerStateV1): PlannerStateV1 {

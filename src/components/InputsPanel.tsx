@@ -4,7 +4,7 @@ import { computeLayout } from '../domain/layout';
 import { teeHoleLimits } from '../domain/teeHole';
 import { PRODUCTS, PRODUCT_ORDER, isOverhead } from '../data/specs/products';
 import type { EnclosureFamily } from '../data/carls';
-import { ENCLOSURES, MATS, PROJECTORS, enclosureById, matById, projectorById } from '../data/carls';
+import { ENCLOSURES, MATS, OFFERED_FAMILIES, PROJECTORS, enclosureById, matById, projectorById } from '../data/carls';
 import { LIMITS } from '../domain/schema';
 import { fillTable, resolveEquipment } from '../domain/equipment';
 import { enclosureForFamily } from '../domain/packages';
@@ -23,7 +23,7 @@ import { SpecCard } from './SpecCard';
 /** Catalog listing names with typographic marks: "4' x 9'" → "4′ × 9′". */
 export const listingLabel = (s: string) => s.replace(/ x /g, ' × ').replace(/'/g, '′');
 
-const FAMILIES: EnclosureFamily[] = ['DIY', 'PRO', 'CURVED'];
+const FAMILIES: EnclosureFamily[] = OFFERED_FAMILIES;
 
 /** Catalog values exactly as published (inches) with the converted value. Third-party products only (DL-58). */
 function EquipCard({ rows }: { rows: { k: string; v: ReactNode }[] }) {

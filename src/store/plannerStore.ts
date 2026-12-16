@@ -6,7 +6,7 @@ import { useSwingClock } from './swingClock';
 import { cameraApi } from '../scene/cameraApi';
 import type { DisplayUnits } from '../domain/units';
 import type { ZoneRect } from '../domain/zone-geometry';
-import { fitToRoom, selectEnclosure, selectMat, selectProjector } from '../domain/packages';
+import { fitToRoom, keepOffered, selectEnclosure, selectMat, selectProjector } from '../domain/packages';
 import { withTeeHole, type TeeHole } from '../domain/teeHole';
 
 export type ShareNotice = 'loaded' | 'invalid' | null;
@@ -73,7 +73,7 @@ function initial(): { state: PlannerStateV1; notice: ShareNotice; plan2d?: boole
       // the exact view a Share link carries (DL-68): swing frame and 3D camera; the 2D plan below
       if (r.view.swingT !== undefined) useSwingClock.setState({ t: r.view.swingT, playing: false });
       if (r.view.cam) cameraApi.initialPose = r.view.cam;
-      return { state: r.state, notice: own ? null : 'loaded', plan2d: r.view.plan2d };
+      return { state: keepOffered(r.state), notice: own ? null : 'loaded', plan2d: r.view.plan2d };
     }
     return { state: defaultState(), notice: 'invalid' };
   }
