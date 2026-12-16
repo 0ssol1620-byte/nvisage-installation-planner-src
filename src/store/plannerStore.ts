@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { ProductId } from '../data/specs/products';
 import type { CameraPreset, Handedness, LayerId, PlannerStateV1 } from '../domain/schema';
 import { defaultState, parseSharedState, serializeState } from '../domain/schema';
+import { useSwingClock } from './swingClock';
+import { cameraApi } from '../scene/cameraApi';
 import type { DisplayUnits } from '../domain/units';
 import type { ZoneRect } from '../domain/zone-geometry';
 import { fitToRoom, selectEnclosure, selectMat, selectProjector } from '../domain/packages';
@@ -59,7 +61,7 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
 const readOwn = () => { try { return sessionStorage.getItem(OWN_KEY); } catch { return null; } };
 const writeOwn = (v: string) => { try { sessionStorage.setItem(OWN_KEY, v); } catch { /* storage unavailable */ } };
 
-function initial(): { state: PlannerStateV1; notice: ShareNotice } {
+function initial(): { state: PlannerStateV1; notice: ShareNotice; plan2d?: boolean } {
   if (typeof window === 'undefined') return { state: defaultState(), notice: null };
   const params = new URLSearchParams(window.location.hash.slice(1));
   const token = params.get(HASH_KEY);
@@ -67,7 +69,12 @@ function initial(): { state: PlannerStateV1; notice: ShareNotice } {
   if (token) {
     const r = parseSharedState(token);
     const own = readOwn() === token;
-    if (r.ok) return { state: r.state, notice: own ? null : 'loaded' };
+    if (r.ok) {
+      // the exact view a Share link carries (DL-68): swing frame and 3D camera; the 2D plan below
+      if (r.view.swingT !== undefined) useSwingClock.setState({ t: r.view.swingT, playing: false });
+      if (r.view.cam) cameraApi.initialPose = r.view.cam;
+      return { state: r.state, notice: own ? null : 'loaded', plan2d: r.view.plan2d };
+    }
     return { state: defaultState(), notice: 'invalid' };
   }
   const product = fromQuery === 'N1' || fromQuery === 'N2' || fromQuery === 'NEO-E' ? fromQuery : 'N1';
@@ -88,7 +95,7 @@ export const usePlanner = create<Store>((set) => {
     });
   return {
     state: init.state,
-    plan2d: false,
+    plan2d: init.plan2d ?? false,
     cameraResetCounter: 0,
     shareNotice: init.notice,
     past: [],

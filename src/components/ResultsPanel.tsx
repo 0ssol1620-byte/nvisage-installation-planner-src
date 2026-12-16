@@ -3,6 +3,8 @@ import type { DomainCheck, DomainStatus, Verdict } from '../domain/rules';
 import { useT } from '../lib/hooks';
 import { usePlanner } from '../store/plannerStore';
 import { serializeState } from '../domain/schema';
+import { cameraApi } from '../scene/cameraApi';
+import { useSwingClock } from '../store/swingClock';
 import { PRODUCTS } from '../data/specs/products';
 import { enclosureById, matById, projectorById } from '../data/carls';
 import { computeLayout } from '../domain/layout';
@@ -59,6 +61,7 @@ export function ResultsPanel({ checks, verdict }: { checks: DomainCheck[]; verdi
           </details>
         )}
       </section>
+      <BeforeInstall />
       <section className="panel-section">
         <div className="share-actions">
           <ShareButton />
@@ -73,6 +76,61 @@ export function ResultsPanel({ checks, verdict }: { checks: DomainCheck[]; verdi
         <p className="disclaimer">{t('legal.copyright')}</p>
       </section>
     </div>
+  );
+}
+
+const SITE_ITEMS: Record<string, string[]> = {
+  'NEO-E': ['mirror', 'ir', 'sun', 'view', 'surface', 'steady'],
+  N1: ['mirror', 'ir', 'sun', 'view', 'surface'],
+  N2: ['mirror', 'ir', 'sun', 'view', 'surface'],
+};
+const CEILING_ITEMS = ['structure', 'fasteners', 'people', 'bracket', 'modify'];
+
+/** Site checklist, ceiling-mount safety and the projector note (DL-68). The ticks are not saved. */
+function BeforeInstall() {
+  const { t } = useT();
+  const product = usePlanner((s) => s.state.product);
+  const projector = usePlanner((s) => s.state.projector.model !== 'none' && s.state.screen.enabled);
+  const items = SITE_ITEMS[product] ?? SITE_ITEMS.N1!;
+  const [done, setDone] = useState<Record<string, boolean>>({});
+  const n = items.filter((k) => done[k]).length;
+  const overhead = product === 'N1' || product === 'N2';
+  return (
+    <section className="panel-section prep">
+      <h2 className="eyebrow">{t('prep.title')}</h2>
+      <details className="prep__block" open>
+        <summary className="prep__summary">
+          <span>{t('prep.site')}</span>
+          <span className={`prep__count${n === items.length ? ' prep__count--done' : ''}`}>{t('prep.siteCount', { done: n, n: items.length })}</span>
+        </summary>
+        <ul className="prep__list">
+          {items.map((k) => (
+            <li key={k}>
+              <label className="prep__item">
+                <input type="checkbox" checked={!!done[k]} onChange={(e) => setDone((d) => ({ ...d, [k]: e.target.checked }))} />
+                <span>{t(`prep.site.${k}`)}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <p className="prep__source">{t('prep.siteSource', { name: product })}</p>
+      </details>
+      {overhead && (
+        <details className="prep__block" open>
+          <summary className="prep__summary"><span>{t('prep.ceiling')}</span></summary>
+          <ul className="prep__list prep__list--bullets">
+            {CEILING_ITEMS.map((k) => <li key={k}>{t(`prep.ceiling.${k}`)}</li>)}
+          </ul>
+          <p className="prep__source">{t('prep.ceilingSource', { name: product })}</p>
+        </details>
+      )}
+      {projector && (
+        <details className="prep__block" open>
+          <summary className="prep__summary"><span>{t('prep.projector')}</span></summary>
+          <p className="prep__text">{t('prep.projectorNote')}</p>
+        </details>
+      )}
+    </section>
   );
 }
 
@@ -104,6 +162,7 @@ function CheckRow({ check, compact = false }: { check: DomainCheck; compact?: bo
 function ShareButton() {
   const { t } = useT();
   const state = usePlanner((s) => s.state);
+  const plan2d = usePlanner((s) => s.plan2d);
   const [msg, setMsg] = useState<string | null>(null);
   return (
     <div className="share">
@@ -111,8 +170,11 @@ function ShareButton() {
         type="button"
         className="btn btn--primary"
         onClick={async () => {
+          // everything on screen at the moment of the click: the design, layers, 2D plan, swing frame, 3D camera (DL-68)
+          const cam = !plan2d && state.view.camera === '3d' ? cameraApi.pose?.() ?? undefined : undefined;
           const url = new URL(window.location.href);
-          url.hash = `s=${serializeState(state)}`;
+          url.search = '';
+          url.hash = `s=${serializeState(state, { plan2d, swingT: useSwingClock.getState().t, cam })}`;
           try {
             await navigator.clipboard.writeText(url.toString());
             setMsg(t('share.copied'));

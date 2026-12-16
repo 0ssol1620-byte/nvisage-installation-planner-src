@@ -169,8 +169,17 @@ function fromBase64Url(token: string): string {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
-/** Compact, versioned payload. View state is included so a shared link reproduces the same camera. */
-export function serializeState(s: PlannerStateV1): string {
+const LAYER_ORDER: LayerId[] = ['dimensions', 'maxArea', 'configZones', 'footprint', 'screen', 'mat', 'ceiling', 'labels', 'golfer', 'swingArc', 'beam'];
+
+/**
+ * What the Share button adds to a link on top of the design (DL-68): the 2D plan, the swing frame shown and the
+ * 3D camera, so the recipient opens exactly the view that was shared. Not written by the live URL sync.
+ */
+export type ShareView = { plan2d?: boolean; swingT?: number; cam?: [number, number, number, number, number, number] };
+
+/** Compact, versioned payload. View state (camera preset, layers; with `view`, the exact view) is included. */
+export function serializeState(s: PlannerStateV1, view?: ShareView): string {
+  const r3 = (v: number) => Math.round(v * 1000) / 1000;
   const payload = {
     // units key renamed (DL-67): links written while metric was the default all carried u:0, so the old key is
     // ignored and they open in ft/in; only a link made after an explicit switch to metres carries un:'m'
@@ -190,13 +199,17 @@ export function serializeState(s: PlannerStateV1): string {
     j: [s.projector.model, s.projector.throwRatio],
     jp: [s.projector.placement === 'manual' ? 1 : 0, s.projector.distanceM, s.projector.xM, s.projector.lensYM],
     mt: [s.mat.pitchDeg, s.mat.rollDeg, s.mat.ballOffsetM, s.mat.teeForwardM],
+    ly: LAYER_ORDER.reduce((m, id, i) => m | (s.view.layers[id] ? 1 << i : 0), 0),
+    ...(view?.plan2d ? { pv: 1 } : {}),
+    ...(view?.swingT !== undefined ? { sw: r3(view.swingT) } : {}),
+    ...(view?.cam ? { cv: view.cam.map(r3) } : {}),
   };
   return SHARE_PREFIX + toBase64Url(JSON.stringify(payload));
 }
 
 const zoneArr = (z: ZoneRect) => [z.cx, z.cz, z.w, z.d];
 
-export type ParseResult = { ok: true; state: PlannerStateV1 } | { ok: false; reason: 'empty' | 'version' | 'malformed' | 'invalid' };
+export type ParseResult = { ok: true; state: PlannerStateV1; view: ShareView } | { ok: false; reason: 'empty' | 'version' | 'malformed' | 'invalid' };
 
 /** Never throws. Malformed or out-of-range tokens return a safe failure; callers keep defaults. */
 export function parseSharedState(token: string | null | undefined): ParseResult {
@@ -263,8 +276,18 @@ export function parseSharedState(token: string | null | undefined): ParseResult 
       const jp = arr(p.jp, 4);
       s.projector = { ...s.projector, placement: jp[0] === 1 ? 'manual' : 'auto', distanceM: num(jp[1]), xM: num(jp[2]), lensYM: num(jp[3]) };
     }
+    if (typeof p.ly === 'number' && Number.isInteger(p.ly)) {
+      const ly = p.ly;
+      LAYER_ORDER.forEach((id, i) => { s.view.layers[id] = (ly & (1 << i)) !== 0; });
+    }
     if (validateState(s).length) return { ok: false, reason: 'invalid' };
-    return { ok: true, state: s };
+    const view: ShareView = {};
+    if (p.pv === 1) view.plan2d = true;
+    if (typeof p.sw === 'number' && p.sw >= 0 && p.sw <= 1) view.swingT = p.sw;
+    if (Array.isArray(p.cv) && p.cv.length === 6 && p.cv.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 500)) {
+      view.cam = p.cv as ShareView['cam'];
+    }
+    return { ok: true, state: s, view };
   } catch {
     return { ok: false, reason: 'malformed' };
   }

@@ -205,11 +205,24 @@ function CameraRig({ preset, layout, resetCounter, product }: { preset: CameraPr
   // Intentionally keyed on preset/reset/product only: editing a dimension must not yank the
   // camera away from where the user orbited to. The toolbar Reset (DL-66) re-frames on the default layout.
   const aspect = size.width / Math.max(1, size.height);
-  const frozenFit = useMemo(() => fitCamera(setupBox(layout), aspect), [key, aspect > 1]); // eslint-disable-line react-hooks/exhaustive-deps
+  const frozenFit = useMemo(() => {
+    // a shared link's camera wins once, on the first 3D mount (DL-68)
+    const shared = preset === '3d' ? cameraApi.initialPose : null;
+    if (shared) {
+      return { position: [shared[0], shared[1], shared[2]] as Vec3, target: [shared[3], shared[4], shared[5]] as Vec3 };
+    }
+    return fitCamera(setupBox(layout), aspect);
+  }, [key, aspect > 1]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (preset === '3d') cameraApi.initialPose = null; }, [preset]);
   useEffect(() => invalidate(), [key, invalidate]);
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | null;
   useEffect(() => {
+    cameraApi.pose = () => {
+      if ((camera as THREE.OrthographicCamera).isOrthographicCamera || !controls) return null;
+      const p = camera.position, q = controls.target;
+      return [p.x, p.y, p.z, q.x, q.y, q.z];
+    };
     cameraApi.zoom = (f: number) => {
       if ((camera as THREE.OrthographicCamera).isOrthographicCamera) {
         const c = camera as THREE.OrthographicCamera;

@@ -19,8 +19,11 @@ describe('rules engine — blueprint §14.2 boundary cases', () => {
     // hitting surface → ceiling (DL-37)
     expect(mountHeightStatus(lo, [lo, hi])).toBe('PASS');
     expect(mountHeightStatus(hi, [lo, hi])).toBe('PASS');
-    expect(mountHeightStatus(lo - 0.001, [lo, hi])).toBe('FAIL');
-    expect(mountHeightStatus(hi + 0.001, [lo, hi])).toBe('FAIL');
+    // within 0.5 in outside the range: CAUTION (DL-68); beyond it: FAIL
+    expect(mountHeightStatus(lo - 0.001, [lo, hi])).toBe('CAUTION');
+    expect(mountHeightStatus(hi + 0.001, [lo, hi])).toBe('CAUTION');
+    expect(mountHeightStatus(lo - 0.013, [lo, hi])).toBe('FAIL');
+    expect(mountHeightStatus(hi + 0.013, [lo, hi])).toBe('FAIL');
   });
 
   it('room height drives the N1/N2 mount-height check', () => {
@@ -39,6 +42,8 @@ describe('rules engine — blueprint §14.2 boundary cases', () => {
     expect(find(evaluate(s, PRODUCTS.N1).checks, 'sensor-mount-height').status).toBe('PASS');
     expect(find(evaluate({ ...s, product: 'N2' }, PRODUCTS.N2).checks, 'sensor-mount-height').status).toBe('PASS');
     s.room.heightM = 3.001;
+    expect(find(evaluate(s, PRODUCTS.N1).checks, 'sensor-mount-height').status).toBe('CAUTION');
+    s.room.heightM = 3.02;
     expect(find(evaluate(s, PRODUCTS.N1).checks, 'sensor-mount-height').status).toBe('FAIL');
   });
 

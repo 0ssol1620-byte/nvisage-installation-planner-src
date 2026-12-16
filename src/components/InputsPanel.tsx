@@ -6,7 +6,7 @@ import { PRODUCTS, PRODUCT_ORDER, isOverhead } from '../data/specs/products';
 import type { EnclosureFamily } from '../data/carls';
 import { ENCLOSURES, MATS, PROJECTORS, enclosureById, matById, projectorById } from '../data/carls';
 import { LIMITS } from '../domain/schema';
-import { resolveEquipment } from '../domain/equipment';
+import { fillTable, resolveEquipment } from '../domain/equipment';
 import { enclosureForFamily } from '../domain/packages';
 import { CLUB_ORDER } from '../domain/swing';
 import { inToM } from '../domain/units';
@@ -238,6 +238,7 @@ export function InputsPanel() {
             />
           </>
         )}
+        <FillTable />
       </section>
 
       {isOverhead(spec) && (
@@ -444,5 +445,46 @@ function ZoneDesigner() {
         {t('zones.snap')}
       </button>
     </div>
+  );
+}
+
+/** Reverse throw calculation for every projector: where to put the lens so the picture fills this screen (DL-68). */
+function FillTable() {
+  const { t, fmt } = useT();
+  const s = usePlanner((st) => st.state);
+  const a = usePlanner();
+  const table = fillTable(s);
+  if (!table) return null;
+  return (
+    <details className="fill-table">
+      <summary className="fill-table__summary">{t('fill.title')}</summary>
+      <p className="fill-table__note">{t('fill.how', { w: fmt.len(table.imageWM) })}</p>
+      <table>
+        <thead>
+          <tr><th scope="col">{t('fill.model')}</th><th scope="col">{t('fill.ratio')}</th><th scope="col">{t('fill.lens')}</th></tr>
+        </thead>
+        <tbody>
+          {table.rows.map((r) => {
+            const sel = r.model.id === s.projector.model;
+            const whole = r.usableM && r.usableM[1] >= r.rangeM[1] - 1e-6;
+            return (
+              <tr key={r.model.id} className={sel ? 'is-selected' : undefined}>
+                <th scope="row">
+                  <button type="button" className="linklike" onClick={() => a.selectProjector(r.model.id)} aria-pressed={sel}>{r.model.name}</button>
+                </th>
+                <td className="tabular">{`${r.model.throwMin} – ${r.model.throwMax}`}</td>
+                <td className="tabular">
+                  {`${fmt.len(r.rangeM[0])} – ${fmt.len(r.rangeM[1])}`}
+                  <span className={`fill-table__fit fill-table__fit--${!r.usableM ? 'no' : whole ? 'yes' : 'part'}`}>
+                    {!r.usableM ? t('fill.tooFar') : whole ? t('fill.fits') : t('fill.partly', { max: fmt.len(r.usableM[1]) })}
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="fill-table__note">{t('prep.projectorNote')}</p>
+    </details>
   );
 }

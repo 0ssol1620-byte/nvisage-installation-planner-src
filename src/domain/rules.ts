@@ -221,9 +221,18 @@ export function enclosureChecks(state: PlannerStateV1, enc: EncL): DomainCheck[]
 
 // --------------------------------------------------------------------------- overhead (N1/N2)
 
-/** Installation height = hitting surface (mat / swing plate top) → ceiling (owner decision DL-37). */
+/**
+ * Just outside the published mount-height range by no more than this reads CAUTION, not FAIL (DL-68): e.g. a
+ * 10 ft ceiling over a 1.75 in mat is 0.14 in over the N2 maximum. Provisional pending NVISAGE's confirmation of
+ * how far the calibration tolerates.
+ */
+export const MOUNT_TOLERANCE_M = 0.0127; // 0.5 in
+
+/** Installation height = hitting surface (mat / swing plate top) → top of the sensor (owner decision DL-37). */
 export function mountHeightStatus(fromSurfaceM: number, rangeM: [number, number]): DomainStatus {
-  return fromSurfaceM >= rangeM[0] - GEOMETRY_EPSILON_M && fromSurfaceM <= rangeM[1] + GEOMETRY_EPSILON_M ? 'PASS' : 'FAIL';
+  if (fromSurfaceM >= rangeM[0] - GEOMETRY_EPSILON_M && fromSurfaceM <= rangeM[1] + GEOMETRY_EPSILON_M) return 'PASS';
+  const off = Math.max(rangeM[0] - fromSurfaceM, fromSurfaceM - rangeM[1]);
+  return off <= MOUNT_TOLERANCE_M + GEOMETRY_EPSILON_M ? 'CAUTION' : 'FAIL';
 }
 
 function overheadChecks(state: PlannerStateV1, spec: OverheadSpec, L: OverheadLayout): DomainCheck[] {
@@ -240,6 +249,11 @@ function overheadChecks(state: PlannerStateV1, spec: OverheadSpec, L: OverheadLa
       below: Math.max(0, range[0] - h),
       above: Math.max(0, h - range[1]),
       surface: h,
+      // the manuals' drawings measure to the surface the calibration board (and the ball) sits on; with a mat or
+      // plate that is the mat top, and the floor-based figure is shown alongside (DL-68)
+      floor: L.mountHeightFromFloorM,
+      raised: surfaceY,
+      tol: MOUNT_TOLERANCE_M,
       drop: Math.max(0, state.sensor.mountDropM),
       ...(L.plateTop ? { atBall: L.mountHeightAtBallM } : {}),
       // ceiling heights (from the floor) that put hitting surface → ceiling inside the range
@@ -250,6 +264,14 @@ function overheadChecks(state: PlannerStateV1, spec: OverheadSpec, L: OverheadLa
     value: h, requiredRange: range, sources: [...spec.mountHeightIn.cites, ...spec.mountHeightDatum.cites],
     confidence: 'manual_drawing', datumNote: spec.mountHeightDatum.note, boxes: [sensorBox(L)],
   });
+  // a drop rod / inside-the-enclosure hang is not in the installation guides (bracket screwed to the ceiling;
+  // "do not ... arbitrarily modify the installation structure"), and no maximum drop is published (DL-68)
+  if (state.sensor.mountDropM > 0.005) {
+    out.push({
+      id: 'sensor-drop-mount', category: 'sensor', status: 'CAUTION', messageKey: 'check.dropMount.caution',
+      params: { drop: state.sensor.mountDropM, name: spec.id }, confidence: 'unknown', boxes: [sensorBox(L)],
+    });
+  }
 
   const room = L.room.bounds;
   const [w, , d] = L.sensorBody.size;

@@ -317,6 +317,39 @@ button { cursor: pointer; }
 .check--compact .check__cat { display: block; font-size: 11.5px; color: var(--text-3); font-weight: 600; }
 .check--compact .check__msg { display: block; margin: 1px 0 0; font-size: 12.5px; }
 
+/* ---- reverse throw table (DL-68) ---- */
+.fill-table { margin: 10px 0 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); }
+.fill-table__summary { cursor: pointer; padding: 9px 12px; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.fill-table__note { margin: 0; padding: 0 12px 8px; font-size: 11.5px; line-height: 1.45; color: var(--text-3); }
+.fill-table table { width: calc(100% - 24px); margin: 0 12px 8px; border-collapse: collapse; font-size: 12px; }
+.fill-table th, .fill-table td { text-align: left; padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; color: var(--text-2); font-weight: 400; }
+.fill-table thead th { font-size: 11px; color: var(--text-3); border-top: 0; }
+.fill-table tr.is-selected th, .fill-table tr.is-selected td { color: var(--text); }
+.fill-table .linklike { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.fill-table tr.is-selected .linklike { text-decoration-color: var(--nv-brand); }
+.fill-table td.tabular { white-space: nowrap; }
+.fill-table__fit { display: block; font-size: 11px; white-space: normal; }
+.fill-table__fit--yes { color: var(--pass); }
+.fill-table__fit--part { color: var(--caution); }
+.fill-table__fit--no { color: var(--fail); }
+
+/* ---- before you install (DL-68) ---- */
+.prep__block { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); }
+.prep__summary { list-style: none; cursor: pointer; padding: 10px 12px; font-size: 12.5px; font-weight: 600; color: var(--text); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.prep__summary::-webkit-details-marker { display: none; }
+.prep__summary::after { content: '▾'; color: var(--text-3); margin-left: auto; }
+.prep__block[open] .prep__summary::after { content: '▴'; }
+.prep__count { font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.prep__count--done { color: var(--pass); }
+.prep__list { list-style: none; margin: 0; padding: 0 12px 4px; }
+.prep__list li { border-top: 1px solid var(--line); padding: 7px 0; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.prep__list--bullets li { padding-left: 14px; position: relative; }
+.prep__list--bullets li::before { content: '•'; position: absolute; left: 2px; color: var(--text-3); }
+.prep__item { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.prep__item input { margin: 2px 0 0; accent-color: var(--nv-brand); flex: none; width: 15px; height: 15px; }
+.prep__source { margin: 0; padding: 0 12px 10px; font-size: 11px; color: var(--text-3); }
+.prep__text { margin: 0; padding: 0 12px 10px; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+
 /* ---- quick sliders under length fields (manual projector) ---- */
 .field__slider { width: 100%; margin: -6px 0 10px; accent-color: var(--nv-brand); height: 18px; }
 .manual-proj { margin: 4px 0 8px; padding: 10px 10px 4px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--panel-2); }

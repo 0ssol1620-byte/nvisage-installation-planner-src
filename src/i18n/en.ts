@@ -120,9 +120,13 @@ export const en: Messages = {
   'check.encDepth.pass': (p, f) => `Enclosure depth ${f.len(n(p.depth))} fits the room (front edge ${f.len(n(p.total))} from the front wall).`,
   'check.encDepth.fail': (p, f) => `Enclosure front edge is ${f.len(n(p.by))} beyond the back wall. Choose a shorter depth.`,
 
-  'check.mountHeight.pass': (p, f) => n(p.drop) > 0.005
+  'check.mountHeight.pass': (p, f) => (n(p.drop) > 0.005
     ? `The hitting surface is ${surfaceEn(p, f)} below the top of the sensor (hung ${f.len(n(p.drop))} below the ceiling), within the sensor mount height range.`
-    : `The hitting surface is ${surfaceEn(p, f)} below the ceiling, within the sensor mount height range.`,
+    : `The hitting surface is ${surfaceEn(p, f)} below the ceiling, within the sensor mount height range.`) + floorEn(p, f),
+  'check.mountHeight.caution': (p, f) =>
+    `The hitting surface is ${surfaceEn(p, f)} below the top of the sensor, ${f.len(Math.max(n(p.below), n(p.above)))} ${n(p.below) > 0 ? 'under the minimum' : 'over the maximum'} mount height — within ${f.len(n(p.tol))} of the published range. Camera calibration may absorb this; confirm with NVISAGE before installing.` + floorEn(p, f),
+  'check.dropMount.caution': (p, f) =>
+    `The sensor hangs ${f.len(n(p.drop))} below the ceiling. The ${String(p.name)} Installation Guide screws the bracket directly to the ceiling and does not cover drop rods or hanging inside an enclosure, and no maximum drop is published. Confirm the mount with NVISAGE before installing.`,
   'check.mountHeight.fail': (p, f) =>
     n(p.drop) > 0.005
       ? n(p.below) > 0
@@ -257,6 +261,14 @@ export const en: Messages = {
   'enc.arc': 'Width at curve',
   'enc.footprint': 'Footprint depth',
   'proj.distance': 'Lens → screen',
+  'fill.title': 'Distance to fill this screen, every projector',
+  'fill.how': (p) => `The 16:9 picture must be ${p.w} wide to fill the screen. Lens → screen distance = throw ratio × that width, so each projector fills it anywhere across its zoom range below. Pick one to use it.`,
+  'fill.model': 'Projector',
+  'fill.ratio': 'Throw ratio',
+  'fill.lens': 'Lens → screen',
+  'fill.fits': 'whole range fits the room',
+  'fill.partly': (p) => `fits the room up to ${p.max}`,
+  'fill.tooFar': 'room too short',
   'proj.range': 'Zoom range',
   'proj.drop': 'Below ceiling',
   'proj.body': 'Body (W × D × H)',
@@ -298,6 +310,26 @@ export const en: Messages = {
   'proj.lensShift': (p) => `Vertical lens shift ±${p.pct}%`,
   'field.projectorModel': 'Model',
   'results.passed': (p) => `Show ${p.n} requirements met`,
+  // before-you-install notes (DL-68), from the user manuals' Installation Precautions and the installation guides
+  'prep.title': 'Before you install',
+  'prep.site': 'Site checklist',
+  'prep.siteCount': (p) => `${p.done} of ${p.n} checked`,
+  'prep.site.mirror': 'No mirrors or glass within the sensor camera\'s view',
+  'prep.site.ir': 'No room lighting that interferes with infrared (the sensor uses infrared)',
+  'prep.site.sun': 'The sensor will not face low sun at sunrise or sunset, e.g. through a window',
+  'prep.site.view': 'No fixed objects blocking the camera\'s view of the hitting area',
+  'prep.site.surface': 'The hitting surface is not smooth or highly reflective, with no long grass or damaged turf',
+  'prep.site.steady': 'Steady lighting, with no strong light aimed straight at the sensor',
+  'prep.siteSource': (p) => `From the ${p.name} User Manual, Installation Precautions.`,
+  'prep.ceiling': 'Ceiling installation safety',
+  'prep.ceiling.structure': 'Have the ceiling structure inspected by a qualified professional, and check the ceiling material and its strength before drilling. Reinforcement may be needed.',
+  'prep.ceiling.fasteners': 'Use fasteners that meet the specified standards, and check that every screw is fully tightened.',
+  'prep.ceiling.people': 'Mount with two or more people, and take care against falls and tipping.',
+  'prep.ceiling.bracket': 'Before use, check that the bracket is secure with no play.',
+  'prep.ceiling.modify': 'Do not modify the installation structure.',
+  'prep.ceilingSource': (p) => `From the ${p.name} Installation Guide, 2.1.1 Safety Precautions.`,
+  'prep.projector': 'Projector',
+  'prep.projectorNote': 'Throw distances are calculated from the published throw ratio and are a reference only. Test with the actual projector after delivery before you fix the mount, and mount it to the same standard as the sensor.',
   'results.passedHide': 'Hide requirements met',
   'results.toCheck': 'Check these first',
   'mat.height': 'Thickness',
@@ -368,6 +400,7 @@ export const en: Messages = {
   'issue.enclosure-rear': 'Space behind enclosure',
   'issue.enclosure-depth': 'Enclosure depth',
   'issue.sensor-mount-height': 'Sensor mount height',
+  'issue.sensor-drop-mount': 'Sensor hung below the ceiling',
   'issue.sensor-in-room': 'Sensor position',
   'issue.sensor-vs-screen': 'Sensor vs screen',
   'issue.sensor-vs-enclosure': 'Sensor vs enclosure',
@@ -390,6 +423,11 @@ export const en: Messages = {
 };
 
 /** surface → ceiling; on a tilted plate it is measured under the sensor, with the value at the ball */
+/** the same height measured from the floor, when a mat or plate raises the hitting surface (DL-68) */
+function floorEn(p: Record<string, unknown>, f: { len: (m: number) => string }): string {
+  return Number(p.raised) > 0.005 ? ` Measured from the floor: ${f.len(Number(p.floor))} (the manual's drawing measures to the surface the ball and calibration board sit on).` : '';
+}
+
 function surfaceEn(p: Record<string, unknown>, f: { len: (m: number) => string }): string {
   return p.atBall !== undefined
     ? `${f.len(Number(p.surface))} (tilted plate, measured under the sensor; ${f.len(Number(p.atBall))} at the ball)`

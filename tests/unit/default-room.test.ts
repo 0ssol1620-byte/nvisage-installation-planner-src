@@ -45,6 +45,8 @@ describe('ceiling-mounted sensor height (hitting surface → ceiling)', () => {
     usePlanner.getState().selectMat('custom');
     usePlanner.getState().setMat({ heightM: 0.15 });
     usePlanner.getState().setRoom({ heightM: 2.95 });
+    expect(check('N2').status).toBe('CAUTION'); // 0.1 mm short: within the 0.5 in tolerance (DL-68)
+    usePlanner.getState().setRoom({ heightM: 2.93 });
     expect(check('N2').status).toBe('FAIL');
     expect(check('N2').params?.minCeiling).toBe(2.951);
     usePlanner.getState().setRoom({ heightM: 3.1 });

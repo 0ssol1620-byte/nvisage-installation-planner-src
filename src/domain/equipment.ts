@@ -3,7 +3,7 @@
  * All inputs are catalog values from src/data/carls.ts; this module only does the arithmetic.
  */
 import type { EnclosureModel, MatModel, ProjectorModel } from '../data/carls';
-import { enclosureById, matById, projectorById } from '../data/carls';
+import { PROJECTORS, enclosureById, matById, projectorById } from '../data/carls';
 import type { PlannerStateV1 } from './schema';
 import { inToM } from './units';
 
@@ -205,4 +205,30 @@ export function resolveEquipment(state: PlannerStateV1): Equipment {
     };
   }
   return { screen, enclosure, mat, projector };
+}
+
+export type FillRow = {
+  model: ProjectorModel;
+  /** lens → screen distance range that fills the screen, over the zoom range */
+  rangeM: [number, number];
+  /** the part of that range that keeps the projector body inside the room, or null */
+  usableM: [number, number] | null;
+};
+
+/**
+ * Reverse throw calculation (DL-68): for every projector, the lens-to-screen distances at which its 16:9 picture
+ * just fills the screen — distance = throw ratio × image width, image width = max(screen width, screen height × 16/9)
+ * — and how much of that range fits in the room (body behind the lens within the back wall).
+ */
+export function fillTable(state: PlannerStateV1, models: ProjectorModel[] = PROJECTORS): { imageWM: number; rows: FillRow[] } | null {
+  const { screen } = resolveEquipment({ ...state, projector: { ...state.projector, model: 'none' } });
+  if (!screen) return null;
+  const imageWM = Math.max(screen.widthM, screen.heightM * PANEL_ASPECT);
+  const rows = models.map((model) => {
+    const rangeM: [number, number] = [model.throwMin * imageWM, model.throwMax * imageWM];
+    const maxM = state.room.depthM - screen.projectionZ - inToM(model.sizeIn.d);
+    const usableM: [number, number] | null = maxM >= rangeM[0] ? [rangeM[0], Math.min(rangeM[1], maxM)] : null;
+    return { model, rangeM, usableM };
+  });
+  return { imageWM, rows };
 }
